@@ -98,48 +98,241 @@ jobs:
           import android.app.Activity;
           import android.os.Bundle;
           import android.graphics.Color;
+          import android.graphics.Typeface;
+          import android.graphics.drawable.GradientDrawable;
           import android.view.Gravity;
+          import android.view.View;
           import android.widget.*;
 
           public class MainActivity extends Activity {
+
+              int bg = Color.rgb(8, 16, 32);
+              int panel = Color.rgb(17, 29, 51);
+              int green = Color.rgb(0, 220, 145);
+              TextView status, server, connectText;
+
+              GradientDrawable shape(int color, int radius) {
+                  GradientDrawable d = new GradientDrawable();
+                  d.setColor(color);
+                  d.setCornerRadius(radius);
+                  return d;
+              }
+
+              TextView text(String value, int size, int color) {
+                  TextView t = new TextView(this);
+                  t.setText(value);
+                  t.setTextSize(size);
+                  t.setTextColor(color);
+                  t.setGravity(Gravity.CENTER);
+                  return t;
+              }
+
+              TextView heading(String value) {
+                  TextView t = text(value, 15, Color.WHITE);
+                  t.setTypeface(null, Typeface.BOLD);
+                  t.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
+                  return t;
+              }
+
+              LinearLayout column() {
+                  LinearLayout l = new LinearLayout(this);
+                  l.setOrientation(1);
+                  return l;
+              }
+
+              LinearLayout.LayoutParams params(int w, int h) {
+                  return new LinearLayout.LayoutParams(w, h);
+              }
+
+              TextView card(String value, String number) {
+                  LinearLayout box = column();
+                  box.setGravity(Gravity.CENTER);
+                  box.setPadding(8, 16, 8, 16);
+                  box.setBackground(shape(panel, 22));
+
+                  TextView a = text(value, 13, Color.LTGRAY);
+                  TextView b = text(number, 23, Color.WHITE);
+                  b.setTypeface(null, Typeface.BOLD);
+
+                  box.addView(a);
+                  box.addView(b);
+
+                  TextView result = text(value + "\n" + number, 16, Color.WHITE);
+                  result.setPadding(8, 20, 8, 20);
+                  result.setBackground(shape(panel, 22));
+                  return result;
+              }
+
+              void space(LinearLayout root, int height) {
+                  root.addView(new View(this), params(1, height));
+              }
+
               @Override
               public void onCreate(Bundle savedInstanceState) {
                   super.onCreate(savedInstanceState);
 
-                  LinearLayout root = new LinearLayout(this);
-                  root.setOrientation(1);
-                  root.setGravity(Gravity.CENTER);
-                  root.setPadding(28, 28, 28, 28);
-                  root.setBackgroundColor(Color.rgb(9, 17, 34));
+                  getWindow().setStatusBarColor(bg);
+                  getWindow().setNavigationBarColor(bg);
 
-                  TextView title = new TextView(this);
-                  title.setText("HTTP CUSTOM");
-                  title.setTextSize(30);
-                  title.setTextColor(Color.WHITE);
-                  title.setGravity(Gravity.CENTER);
+                  ScrollView scroll = new ScrollView(this);
+                  scroll.setFillViewport(true);
 
-                  TextView version = new TextView(this);
-                  version.setText("VERSION 6.0");
-                  version.setTextColor(Color.CYAN);
-                  version.setGravity(Gravity.CENTER);
+                  LinearLayout root = column();
+                  root.setPadding(20, 22, 20, 20);
+                  root.setBackgroundColor(bg);
 
-                  TextView status = new TextView(this);
-                  status.setText("DISCONNECTED");
-                  status.setTextColor(Color.WHITE);
-                  status.setGravity(Gravity.CENTER);
+                  scroll.addView(root);
 
-                  Button connect = new Button(this);
-                  connect.setText("CONNECT");
-                  connect.setOnClickListener(v ->
-                      status.setText("VPN ENGINE NOT CONFIGURED")
-                  );
+                  // HEADER
+                  LinearLayout header = new LinearLayout(this);
+                  header.setGravity(Gravity.CENTER_VERTICAL);
 
-                  root.addView(title);
-                  root.addView(version);
+                  LinearLayout brand = column();
+                  TextView logo = heading("HTTP CUSTOM");
+                  logo.setTextSize(21);
+                  TextView version = text("PREMIUM VPN  •  VERSION 6.0",
+                          10, green);
+                  version.setGravity(Gravity.START);
+
+                  brand.addView(logo);
+                  brand.addView(version);
+
+                  TextView settings = text("⚙", 27, Color.WHITE);
+                  header.addView(brand, new LinearLayout.LayoutParams(
+                          0, -2, 1));
+                  header.addView(settings, params(48, 48));
+                  root.addView(header);
+
+                  space(root, 30);
+
+                  // CONNECTION STATUS
+                  status = text("●  DISCONNECTED", 14, Color.LTGRAY);
                   root.addView(status);
-                  root.addView(connect);
 
-                  setContentView(root);
+                  space(root, 22);
+
+                  // CONNECT BUTTON
+                  LinearLayout circle = column();
+                  circle.setGravity(Gravity.CENTER);
+                  circle.setBackground(shape(
+                          Color.rgb(12, 45, 57), 180));
+                  circle.setPadding(25, 25, 25, 25);
+
+                  connectText = text("⏻", 52, green);
+                  connectText.setTypeface(null, Typeface.BOLD);
+
+                  TextView connectLabel = text("TAP TO CONNECT",
+                          14, Color.WHITE);
+                  connectLabel.setTypeface(null, Typeface.BOLD);
+
+                  circle.addView(connectText);
+                  circle.addView(connectLabel);
+
+                  LinearLayout.LayoutParams circleParams =
+                          new LinearLayout.LayoutParams(240, 240);
+                  circleParams.gravity = Gravity.CENTER;
+                  root.addView(circle, circleParams);
+
+                  circle.setOnClickListener(v -> {
+                      status.setText("●  VPN ENGINE NOT CONFIGURED");
+                      status.setTextColor(Color.YELLOW);
+                      Toast.makeText(this,
+                              "VPN server and engine are not configured yet",
+                              Toast.LENGTH_LONG).show();
+                  });
+
+                  space(root, 28);
+
+                  // SERVER
+                  root.addView(heading("  SELECT SERVER"));
+                  space(root, 10);
+
+                  server = text("🌐   Automatic Server       ▼",
+                          16, Color.WHITE);
+                  server.setGravity(Gravity.CENTER_VERTICAL);
+                  server.setPadding(18, 18, 18, 18);
+                  server.setBackground(shape(panel, 16));
+                  root.addView(server, params(-1, 58));
+
+                  server.setOnClickListener(v -> {
+                      String[] options = {
+                          "Automatic Server",
+                          "Singapore",
+                          "United States",
+                          "Germany",
+                          "Netherlands"
+                      };
+
+                      new android.app.AlertDialog.Builder(this)
+                          .setTitle("Choose Server")
+                          .setItems(options, (dialog, which) ->
+                              server.setText("🌐   " +
+                                  options[which] + "       ▼"))
+                          .show();
+                  });
+
+                  space(root, 22);
+
+                  // SPEED PANEL
+                  root.addView(heading("  NETWORK ACTIVITY"));
+                  space(root, 10);
+
+                  LinearLayout row = new LinearLayout(this);
+                  row.setOrientation(0);
+
+                  TextView download = card("↓ DOWNLOAD", "0 KB/s");
+                  TextView upload = card("↑ UPLOAD", "0 KB/s");
+
+                  LinearLayout.LayoutParams half =
+                      new LinearLayout.LayoutParams(0, -2, 1);
+                  half.setMargins(0, 0, 7, 0);
+                  row.addView(download, half);
+
+                  LinearLayout.LayoutParams half2 =
+                      new LinearLayout.LayoutParams(0, -2, 1);
+                  half2.setMargins(7, 0, 0, 0);
+                  row.addView(upload, half2);
+
+                  root.addView(row);
+
+                  space(root, 22);
+
+                  // CONNECTION TIME
+                  TextView time = text("CONNECTION TIME\n00:00:00",
+                          16, Color.WHITE);
+                  time.setPadding(15, 20, 15, 20);
+                  time.setBackground(shape(panel, 18));
+                  root.addView(time);
+
+                  space(root, 25);
+
+                  // BOTTOM MENU
+                  LinearLayout menu = new LinearLayout(this);
+                  menu.setGravity(Gravity.CENTER);
+                  menu.setBackground(shape(panel, 20));
+                  String[] tabs = {
+                      "⌂\nHome",
+                      "🌐\nServers",
+                      "▦\nTools",
+                      "⚙\nSettings"
+                  };
+
+                  for (String tab : tabs) {
+                      TextView item = text(tab, 13, Color.WHITE);
+                      menu.addView(item,
+                          new LinearLayout.LayoutParams(0, 65, 1));
+                  }
+
+                  root.addView(menu);
+
+                  space(root, 15);
+
+                  TextView footer = text(
+                      "HTTP CUSTOM  •  SECURE CONNECTION",
+                      10, Color.GRAY);
+                  root.addView(footer);
+
+                  setContentView(scroll);
               }
           }
           EOF
@@ -155,4 +348,4 @@ jobs:
         with:
           name: HTTP-Custom-6.0-APK
           path: app/build/outputs/apk/debug/app-debug.apk
-          
+
