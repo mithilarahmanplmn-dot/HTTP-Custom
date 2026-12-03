@@ -1,4 +1,3 @@
-
 name: HTTP Custom APK Build
 
 on:
@@ -9,7 +8,7 @@ on:
 
 jobs:
   build:
-    name: Build HTTP Custom
+    name: Build HTTP Custom 100.0
     runs-on: ubuntu-latest
 
     steps:
@@ -69,8 +68,8 @@ jobs:
                   applicationId 'com.httpcustom.app'
                   minSdk 23
                   targetSdk 28
-                  versionCode 6
-                  versionName '6.0'
+                  versionCode 100
+                  versionName '100.0'
               }
           }
           EOF
@@ -97,24 +96,62 @@ jobs:
 
           import android.app.Activity;
           import android.os.Bundle;
+          import android.os.Handler;
           import android.graphics.Color;
           import android.graphics.Typeface;
           import android.graphics.drawable.GradientDrawable;
           import android.view.Gravity;
           import android.view.View;
+          import android.view.animation.*;
+          import android.animation.*;
           import android.widget.*;
 
           public class MainActivity extends Activity {
 
-              int bg = Color.rgb(8, 16, 32);
-              int panel = Color.rgb(17, 29, 51);
-              int green = Color.rgb(0, 220, 145);
-              TextView status, server, connectText;
+              int green = Color.rgb(0, 255, 90);
+              int dark = Color.rgb(3, 10, 8);
+              int panel = Color.rgb(13, 28, 23);
+
+              int themeIndex = 0;
+              int effectNumber = 1;
+              int selectedServer = 0;
+
+              int[] themes = {
+                  Color.rgb(3, 10, 8),
+                  Color.rgb(5, 12, 28),
+                  Color.rgb(20, 5, 30),
+                  Color.rgb(5, 22, 28),
+                  Color.rgb(25, 12, 4),
+                  Color.rgb(18, 18, 18)
+              };
+
+              String[] servers = {
+                  "Automatic Server",
+                  "Singapore",
+                  "United States",
+                  "Germany",
+                  "Netherlands",
+                  "Japan"
+              };
+
+              LinearLayout root;
+              TextView status, serverText, effectText;
+              TextView ring;
+              Handler handler = new Handler();
+
+              Runnable themeChanger = new Runnable() {
+                  @Override
+                  public void run() {
+                      changeTheme();
+                      handler.postDelayed(this, 10000);
+                  }
+              };
 
               GradientDrawable shape(int color, int radius) {
                   GradientDrawable d = new GradientDrawable();
                   d.setColor(color);
                   d.setCornerRadius(radius);
+                  d.setStroke(2, green);
                   return d;
               }
 
@@ -127,212 +164,267 @@ jobs:
                   return t;
               }
 
-              TextView heading(String value) {
+              TextView button(String value) {
                   TextView t = text(value, 15, Color.WHITE);
-                  t.setTypeface(null, Typeface.BOLD);
-                  t.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
+                  t.setPadding(14, 15, 14, 15);
+                  t.setBackground(shape(panel, 18));
+                  t.setClickable(true);
+                  t.setFocusable(true);
                   return t;
               }
 
-              LinearLayout column() {
-                  LinearLayout l = new LinearLayout(this);
-                  l.setOrientation(1);
-                  return l;
+              void space(LinearLayout box, int height) {
+                  box.addView(new View(this),
+                      new LinearLayout.LayoutParams(1, height));
               }
 
-              LinearLayout.LayoutParams params(int w, int h) {
-                  return new LinearLayout.LayoutParams(w, h);
+              void animateLogo(View view) {
+                  ObjectAnimator scaleX =
+                      ObjectAnimator.ofFloat(view, "scaleX", 0.75f, 1.08f, 1f);
+                  ObjectAnimator scaleY =
+                      ObjectAnimator.ofFloat(view, "scaleY", 0.75f, 1.08f, 1f);
+                  ObjectAnimator rotation =
+                      ObjectAnimator.ofFloat(view, "rotation", -8f, 8f, 0f);
+
+                  AnimatorSet set = new AnimatorSet();
+                  set.playTogether(scaleX, scaleY, rotation);
+                  set.setDuration(1300);
+                  set.start();
               }
 
-              TextView card(String value, String number) {
-                  LinearLayout box = column();
-                  box.setGravity(Gravity.CENTER);
-                  box.setPadding(8, 16, 8, 16);
-                  box.setBackground(shape(panel, 22));
+              void startRingAnimation() {
+                  if (ring == null) return;
 
-                  TextView a = text(value, 13, Color.LTGRAY);
-                  TextView b = text(number, 23, Color.WHITE);
-                  b.setTypeface(null, Typeface.BOLD);
+                  ObjectAnimator rotate =
+                      ObjectAnimator.ofFloat(ring, "rotation", 0f, 360f);
+                  rotate.setDuration(5000);
+                  rotate.setRepeatCount(ValueAnimator.INFINITE);
+                  rotate.start();
 
-                  box.addView(a);
-                  box.addView(b);
-
-                  TextView result = text(value + "\n" + number, 16, Color.WHITE);
-                  result.setPadding(8, 20, 8, 20);
-                  result.setBackground(shape(panel, 22));
-                  return result;
+                  ObjectAnimator pulse =
+                      ObjectAnimator.ofFloat(ring, "alpha", 0.55f, 1f);
+                  pulse.setDuration(900);
+                  pulse.setRepeatMode(ValueAnimator.REVERSE);
+                  pulse.setRepeatCount(ValueAnimator.INFINITE);
+                  pulse.start();
               }
 
-              void space(LinearLayout root, int height) {
-                  root.addView(new View(this), params(1, height));
+              void showSplash() {
+                  LinearLayout splash = new LinearLayout(this);
+                  splash.setOrientation(1);
+                  splash.setGravity(Gravity.CENTER);
+                  splash.setPadding(25, 25, 25, 25);
+                  splash.setBackgroundColor(dark);
+
+                  TextView logo = text("👑", 65, green);
+                  splash.addView(logo);
+                  animateLogo(logo);
+
+                  TextView shield = text("🛡", 85, green);
+                  splash.addView(shield);
+                  animateLogo(shield);
+
+                  TextView name = text("HTTP CUSTOM", 32, Color.WHITE);
+                  name.setTypeface(null, Typeface.BOLD);
+                  splash.addView(name);
+
+                  TextView version = text("100.0", 22, green);
+                  splash.addView(version);
+
+                  space(splash, 25);
+
+                  TextView tagline = text(
+                      "FAST  •  SECURE  •  UNLIMITED",
+                      13, Color.WHITE);
+                  splash.addView(tagline);
+
+                  space(splash, 35);
+
+                  ProgressBar progress = new ProgressBar(this, null,
+                      android.R.attr.progressBarStyleHorizontal);
+                  progress.setProgressTintList(
+                      android.content.res.ColorStateList.valueOf(green));
+                  progress.setProgress(85);
+                  splash.addView(progress,
+                      new LinearLayout.LayoutParams(230, 8));
+
+                  TextView loading = text("LOADING...", 13, green);
+                  splash.addView(loading);
+
+                  setContentView(splash);
+
+                  new Handler().postDelayed(() -> showHome(), 2200);
+              }
+
+              void changeTheme() {
+                  themeIndex = (themeIndex + 1) % themes.length;
+                  if (root != null) {
+                      root.setBackgroundColor(themes[themeIndex]);
+                  }
+              }
+
+              void nextEffect() {
+                  effectNumber++;
+                  if (effectNumber > 1000) effectNumber = 1;
+
+                  float hue = (effectNumber * 37) % 360;
+                  int effectColor = Color.HSVToColor(
+                      new float[]{hue, 0.9f, 1f});
+
+                  if (effectText != null) {
+                      effectText.setText(
+                          "ANIMATION EFFECT  " + effectNumber + " / 1000");
+                      effectText.setTextColor(effectColor);
+                  }
+
+                  if (ring != null) {
+                      ring.setTextColor(effectColor);
+                      animateLogo(ring);
+                  }
+              }
+
+              void showHome() {
+                  ScrollView scroll = new ScrollView(this);
+
+                  root = new LinearLayout(this);
+                  root.setOrientation(1);
+                  root.setPadding(18, 25, 18, 22);
+                  root.setBackgroundColor(themes[themeIndex]);
+
+                  scroll.addView(root);
+
+                  TextView title = text("HTTP CUSTOM 100.0", 25, green);
+                  title.setTypeface(null, Typeface.BOLD);
+                  root.addView(title);
+
+                  TextView subtitle = text(
+                      "NEXT LEVEL VPN EXPERIENCE",
+                      11, Color.LTGRAY);
+                  root.addView(subtitle);
+
+                  space(root, 20);
+
+                  status = text("●  DISCONNECTED", 14, Color.LTGRAY);
+                  root.addView(status);
+
+                  space(root, 20);
+
+                  ring = text("◉", 115, green);
+                  ring.setBackground(shape(panel, 180));
+                  root.addView(ring,
+                      new LinearLayout.LayoutParams(-1, 210));
+                  startRingAnimation();
+
+                  TextView connect = button("⏻   TAP TO CONNECT");
+                  root.addView(connect);
+
+                  connect.setOnClickListener(v -> {
+                      status.setText("VPN ENGINE NOT CONFIGURED");
+                      status.setTextColor(Color.YELLOW);
+                      Toast.makeText(this,
+                          "VPN server and engine are not configured",
+                          Toast.LENGTH_LONG).show();
+                  });
+
+                  space(root, 20);
+
+                  TextView serverHeading =
+                      text("SELECT SERVER", 17, green);
+                  root.addView(serverHeading);
+
+                  serverText = button("🌐   " + servers[selectedServer] + "   ▼");
+                  root.addView(serverText);
+
+                  serverText.setOnClickListener(v ->
+                      new android.app.AlertDialog.Builder(this)
+                          .setTitle("Choose Server")
+                          .setItems(servers, (dialog, which) -> {
+                              selectedServer = which;
+                              serverText.setText(
+                                  "🌐   " + servers[which] + "   ▼");
+                          }).show());
+
+                  space(root, 15);
+
+                  LinearLayout stats = new LinearLayout(this);
+                  TextView down = button("↓ DOWNLOAD\n0 KB/s");
+                  TextView up = button("↑ UPLOAD\n0 KB/s");
+
+                  stats.addView(down,
+                      new LinearLayout.LayoutParams(0, -2, 1));
+                  stats.addView(up,
+                      new LinearLayout.LayoutParams(0, -2, 1));
+                  root.addView(stats);
+
+                  space(root, 18);
+
+                  TextView homeButton = button("🏠  CHANGE HOME SCREEN");
+                  root.addView(homeButton);
+                  homeButton.setOnClickListener(v -> changeTheme());
+
+                  space(root, 10);
+
+                  effectText = text(
+                      "ANIMATION EFFECT  1 / 1000",
+                      15, green);
+                  root.addView(effectText);
+
+                  TextView animationButton =
+                      button("✨  NEXT ANIMATION EFFECT");
+                  root.addView(animationButton);
+                  animationButton.setOnClickListener(v -> nextEffect());
+
+                  space(root, 10);
+
+                  TextView settings = button("⚙  SETTINGS");
+                  root.addView(settings);
+                  settings.setOnClickListener(v ->
+                      new android.app.AlertDialog.Builder(this)
+                          .setTitle("HTTP Custom Settings")
+                          .setItems(new String[]{
+                              "Theme: Neon Green",
+                              "Language: English",
+                              "Auto Home Theme: ON",
+                              "Animation Lab: 1000 Effects",
+                              "About HTTP Custom 100.0"
+                          }, (dialog, which) -> {
+                              if (which == 0) changeTheme();
+                              else Toast.makeText(this,
+                                  "Setting preview",
+                                  Toast.LENGTH_SHORT).show();
+                          }).show());
+
+                  space(root, 18);
+
+                  TextView footer = text(
+                      "NO ADS  •  HTTP CUSTOM 100.0",
+                      12, green);
+                  root.addView(footer);
+
+                  setContentView(scroll);
               }
 
               @Override
               public void onCreate(Bundle savedInstanceState) {
                   super.onCreate(savedInstanceState);
 
-                  getWindow().setStatusBarColor(bg);
-                  getWindow().setNavigationBarColor(bg);
+                  getWindow().setStatusBarColor(dark);
+                  getWindow().setNavigationBarColor(dark);
 
-                  ScrollView scroll = new ScrollView(this);
-                  scroll.setFillViewport(true);
+                  showSplash();
+              }
 
-                  LinearLayout root = column();
-                  root.setPadding(20, 22, 20, 20);
-                  root.setBackgroundColor(bg);
+              @Override
+              protected void onResume() {
+                  super.onResume();
+                  handler.removeCallbacks(themeChanger);
+                  handler.postDelayed(themeChanger, 10000);
+              }
 
-                  scroll.addView(root);
-
-                  // HEADER
-                  LinearLayout header = new LinearLayout(this);
-                  header.setGravity(Gravity.CENTER_VERTICAL);
-
-                  LinearLayout brand = column();
-                  TextView logo = heading("HTTP CUSTOM");
-                  logo.setTextSize(21);
-                  TextView version = text("PREMIUM VPN  •  VERSION 6.0",
-                          10, green);
-                  version.setGravity(Gravity.START);
-
-                  brand.addView(logo);
-                  brand.addView(version);
-
-                  TextView settings = text("⚙", 27, Color.WHITE);
-                  header.addView(brand, new LinearLayout.LayoutParams(
-                          0, -2, 1));
-                  header.addView(settings, params(48, 48));
-                  root.addView(header);
-
-                  space(root, 30);
-
-                  // CONNECTION STATUS
-                  status = text("●  DISCONNECTED", 14, Color.LTGRAY);
-                  root.addView(status);
-
-                  space(root, 22);
-
-                  // CONNECT BUTTON
-                  LinearLayout circle = column();
-                  circle.setGravity(Gravity.CENTER);
-                  circle.setBackground(shape(
-                          Color.rgb(12, 45, 57), 180));
-                  circle.setPadding(25, 25, 25, 25);
-
-                  connectText = text("⏻", 52, green);
-                  connectText.setTypeface(null, Typeface.BOLD);
-
-                  TextView connectLabel = text("TAP TO CONNECT",
-                          14, Color.WHITE);
-                  connectLabel.setTypeface(null, Typeface.BOLD);
-
-                  circle.addView(connectText);
-                  circle.addView(connectLabel);
-
-                  LinearLayout.LayoutParams circleParams =
-                          new LinearLayout.LayoutParams(240, 240);
-                  circleParams.gravity = Gravity.CENTER;
-                  root.addView(circle, circleParams);
-
-                  circle.setOnClickListener(v -> {
-                      status.setText("●  VPN ENGINE NOT CONFIGURED");
-                      status.setTextColor(Color.YELLOW);
-                      Toast.makeText(this,
-                              "VPN server and engine are not configured yet",
-                              Toast.LENGTH_LONG).show();
-                  });
-
-                  space(root, 28);
-
-                  // SERVER
-                  root.addView(heading("  SELECT SERVER"));
-                  space(root, 10);
-
-                  server = text("🌐   Automatic Server       ▼",
-                          16, Color.WHITE);
-                  server.setGravity(Gravity.CENTER_VERTICAL);
-                  server.setPadding(18, 18, 18, 18);
-                  server.setBackground(shape(panel, 16));
-                  root.addView(server, params(-1, 58));
-
-                  server.setOnClickListener(v -> {
-                      String[] options = {
-                          "Automatic Server",
-                          "Singapore",
-                          "United States",
-                          "Germany",
-                          "Netherlands"
-                      };
-
-                      new android.app.AlertDialog.Builder(this)
-                          .setTitle("Choose Server")
-                          .setItems(options, (dialog, which) ->
-                              server.setText("🌐   " +
-                                  options[which] + "       ▼"))
-                          .show();
-                  });
-
-                  space(root, 22);
-
-                  // SPEED PANEL
-                  root.addView(heading("  NETWORK ACTIVITY"));
-                  space(root, 10);
-
-                  LinearLayout row = new LinearLayout(this);
-                  row.setOrientation(0);
-
-                  TextView download = card("↓ DOWNLOAD", "0 KB/s");
-                  TextView upload = card("↑ UPLOAD", "0 KB/s");
-
-                  LinearLayout.LayoutParams half =
-                      new LinearLayout.LayoutParams(0, -2, 1);
-                  half.setMargins(0, 0, 7, 0);
-                  row.addView(download, half);
-
-                  LinearLayout.LayoutParams half2 =
-                      new LinearLayout.LayoutParams(0, -2, 1);
-                  half2.setMargins(7, 0, 0, 0);
-                  row.addView(upload, half2);
-
-                  root.addView(row);
-
-                  space(root, 22);
-
-                  // CONNECTION TIME
-                  TextView time = text("CONNECTION TIME\n00:00:00",
-                          16, Color.WHITE);
-                  time.setPadding(15, 20, 15, 20);
-                  time.setBackground(shape(panel, 18));
-                  root.addView(time);
-
-                  space(root, 25);
-
-                  // BOTTOM MENU
-                  LinearLayout menu = new LinearLayout(this);
-                  menu.setGravity(Gravity.CENTER);
-                  menu.setBackground(shape(panel, 20));
-                  String[] tabs = {
-                      "⌂\nHome",
-                      "🌐\nServers",
-                      "▦\nTools",
-                      "⚙\nSettings"
-                  };
-
-                  for (String tab : tabs) {
-                      TextView item = text(tab, 13, Color.WHITE);
-                      menu.addView(item,
-                          new LinearLayout.LayoutParams(0, 65, 1));
-                  }
-
-                  root.addView(menu);
-
-                  space(root, 15);
-
-                  TextView footer = text(
-                      "HTTP CUSTOM  •  SECURE CONNECTION",
-                      10, Color.GRAY);
-                  root.addView(footer);
-
-                  setContentView(scroll);
+              @Override
+              protected void onPause() {
+                  super.onPause();
+                  handler.removeCallbacks(themeChanger);
               }
           }
           EOF
@@ -346,6 +438,5 @@ jobs:
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: HTTP-Custom-6.0-APK
+          name: HTTP-Custom-100.0-APK
           path: app/build/outputs/apk/debug/app-debug.apk
-
