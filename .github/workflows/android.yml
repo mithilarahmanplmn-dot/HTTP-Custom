@@ -138,6 +138,7 @@ jobs:
               TextView status, serverText, effectText;
               TextView ring;
               Handler handler = new Handler();
+              int animationSpeed = 1300;
 
               Runnable themeChanger = new Runnable() {
                   @Override
@@ -188,7 +189,7 @@ jobs:
 
                   AnimatorSet set = new AnimatorSet();
                   set.playTogether(scaleX, scaleY, rotation);
-                  set.setDuration(1300);
+                  set.setDuration(animationSpeed);
                   set.start();
               }
 
@@ -263,9 +264,8 @@ jobs:
                   }
               }
 
-              void nextEffect() {
-                  effectNumber++;
-                  if (effectNumber > 1000) effectNumber = 1;
+              void setEffect(int number) {
+                  effectNumber = ((number - 1 + 1000) % 1000) + 1;
 
                   float hue = (effectNumber * 37) % 360;
                   int effectColor = Color.HSVToColor(
@@ -283,7 +283,101 @@ jobs:
                   }
               }
 
-              void showHome() {
+              void nextEffect() {
+                  setEffect(effectNumber + 1);
+              }
+
+              void previousEffect() {
+                  setEffect(effectNumber - 1);
+              }
+
+              void randomEffect() {
+                  setEffect((int)(Math.random() * 1000) + 1);
+              }
+
+              void showAnimationLab(LinearLayout box) {
+                  LinearLayout lab = new LinearLayout(this);
+                  lab.setOrientation(1);
+                  lab.setPadding(14, 14, 14, 14);
+                  lab.setBackground(shape(panel, 20));
+
+                  TextView heading = text(
+                      "✨  ANIMATION LAB", 20, green);
+                  lab.addView(heading);
+
+                  TextView preview = button("▶  LIVE ANIMATION PREVIEW");
+                  lab.addView(preview);
+                  preview.setOnClickListener(v -> {
+                      if (ring != null) animateLogo(ring);
+                      else animateLogo(preview);
+                  });
+
+                  space(lab, 8);
+
+                  LinearLayout controls = new LinearLayout(this);
+                  controls.setOrientation(0);
+
+                  TextView previous = button("◀ PREVIOUS");
+                  TextView next = button("NEXT ▶");
+
+                  controls.addView(previous,
+                      new LinearLayout.LayoutParams(0, -2, 1));
+                  controls.addView(next,
+                      new LinearLayout.LayoutParams(0, -2, 1));
+
+                  lab.addView(controls);
+
+                  previous.setOnClickListener(v -> previousEffect());
+                  next.setOnClickListener(v -> nextEffect());
+
+                  space(lab, 8);
+
+                  TextView random = button("🎲 RANDOM EFFECT");
+                  lab.addView(random);
+                  random.setOnClickListener(v -> randomEffect());
+
+                  space(lab, 8);
+
+                  TextView speedLabel = text(
+                      "ANIMATION SPEED: NORMAL", 14, green);
+                  lab.addView(speedLabel);
+
+                  android.widget.SeekBar speed =
+                      new android.widget.SeekBar(this);
+                  speed.setMax(100);
+                  speed.setProgress(50);
+                  lab.addView(speed);
+
+                  speed.setOnSeekBarChangeListener(
+                      new android.widget.SeekBar.OnSeekBarChangeListener() {
+                          @Override
+                          public void onProgressChanged(
+                              android.widget.SeekBar bar,
+                              int progress, boolean fromUser) {
+
+                              animationSpeed = 300 + progress * 27;
+
+                              String level = progress < 30 ? "SLOW"
+                                  : progress < 70 ? "NORMAL" : "FAST";
+
+                              speedLabel.setText(
+                                  "ANIMATION SPEED: " + level
+                                  + " (" + animationSpeed + " ms)");
+                          }
+
+                          @Override
+                          public void onStartTrackingTouch(
+                              android.widget.SeekBar bar) {}
+
+                          @Override
+                          public void onStopTrackingTouch(
+                              android.widget.SeekBar bar) {}
+                      });
+
+                  box.addView(lab);
+              }
+
+              void showHome()              void showHome() {
                   ScrollView scroll = new ScrollView(this);
 
                   root = new LinearLayout(this);
@@ -369,11 +463,8 @@ jobs:
                       15, green);
                   root.addView(effectText);
 
-                  TextView animationButton =
-                      button("✨  NEXT ANIMATION EFFECT");
-                  root.addView(animationButton);
-                  animationButton.setOnClickListener(v -> nextEffect());
-
+                  space(root, 10);
+                  showAnimationLab(root);
                   space(root, 10);
 
                   TextView settings = button("⚙  SETTINGS");
