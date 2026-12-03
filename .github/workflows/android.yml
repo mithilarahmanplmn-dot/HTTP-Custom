@@ -9,10 +9,11 @@ on:
 
 jobs:
   build:
+    name: Build HTTP Custom
     runs-on: ubuntu-latest
 
     steps:
-      - name: Checkout
+      - name: Checkout Repository
         uses: actions/checkout@v4
 
       - name: Setup Java
@@ -23,11 +24,10 @@ jobs:
 
       - name: Setup Android SDK
         uses: android-actions/setup-android@v3
+        with:
+          packages: 'platforms;android-35 build-tools;35.0.0'
 
-      - name: Install SDK
-        run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
-
-      - name: Create Android project
+      - name: Create Android Project
         shell: bash
         run: |
           mkdir -p app/src/main/java/com/httpcustom/app
@@ -60,9 +60,11 @@ jobs:
           plugins {
               id 'com.android.application'
           }
+
           android {
               namespace 'com.httpcustom.app'
               compileSdk 35
+
               defaultConfig {
                   applicationId 'com.httpcustom.app'
                   minSdk 23
@@ -136,6 +138,7 @@ jobs:
                   root.addView(version);
                   root.addView(status);
                   root.addView(connect);
+
                   setContentView(root);
               }
           }
@@ -150,6 +153,6 @@ jobs:
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: HTTP-Custom-6.0
+          name: HTTP-Custom-6.0-APK
           path: app/build/outputs/apk/debug/app-debug.apk
           
