@@ -377,7 +377,7 @@ jobs:
                   box.addView(lab);
               }
 
-              void showHome()              void showHome() {
+              void showHome() {
                   ScrollView scroll = new ScrollView(this);
 
                   root = new LinearLayout(this);
