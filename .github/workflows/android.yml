@@ -555,7 +555,7 @@ jobs:
                   dialog.show();
               }
 
-void showHome() {
+              void showHome() {
                             ScrollView scroll = new ScrollView(this);
                             root = new LinearLayout(this);
                             root.setOrientation(1);
