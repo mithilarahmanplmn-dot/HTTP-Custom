@@ -1112,6 +1112,81 @@ jobs:
                   }).start();
               }
 
+
+              void showServerHealth() {
+                  org.json.JSONArray profiles = loadProfiles();
+                  if (profiles.length() == 0) {
+                      Toast.makeText(this, "No saved profiles found",
+                          Toast.LENGTH_LONG).show();
+                      return;
+                  }
+
+                  android.app.ProgressDialog progress =
+                      new android.app.ProgressDialog(this);
+                  progress.setMessage("Checking server health...");
+                  progress.setCancelable(false);
+                  progress.show();
+
+                  new Thread(() -> {
+                      StringBuilder report = new StringBuilder();
+                      int online = 0;
+                      int offline = 0;
+
+                      for (int i = 0; i < profiles.length(); i++) {
+                          org.json.JSONObject item = profiles.optJSONObject(i);
+                          if (item == null) continue;
+
+                          String name = item.optString("name", "Profile");
+                          String host = item.optString("host", "").trim();
+                          String portText = item.optString("port", "").trim();
+
+                          try {
+                              int port = Integer.parseInt(portText);
+                              if (host.isEmpty() || port < 1 || port > 65535)
+                                  continue;
+
+                              long start = System.nanoTime();
+                              try (java.net.Socket socket =
+                                  new java.net.Socket()) {
+                                  socket.connect(
+                                      new java.net.InetSocketAddress(host, port),
+                                      3000);
+                                  long ms = (System.nanoTime() - start) / 1000000L;
+                                  online++;
+                                  report.append("ONLINE  •  ").append(name)
+                                      .append("\n").append(host).append(":")
+                                      .append(port).append(" • ").append(ms)
+                                      .append(" ms\n\n");
+                              } catch (Exception e) {
+                                  offline++;
+                                  report.append("OFFLINE  •  ").append(name)
+                                      .append("\n").append(host).append(":")
+                                      .append(port).append("\n\n");
+                              }
+                          } catch (Exception ignored) {}
+                      }
+
+                      final String output = report.toString();
+                      final int up = online;
+                      final int down = offline;
+
+                      new android.os.Handler(
+                          android.os.Looper.getMainLooper()).post(() -> {
+                          if (progress.isShowing()) progress.dismiss();
+
+                          new android.app.AlertDialog.Builder(this)
+                              .setTitle("SERVER HEALTH • " + up + " ONLINE")
+                              .setMessage("ONLINE: " + up + "   OFFLINE: " + down
+                                  + "\n\n" + (output.isEmpty()
+                                  ? "No valid Host/Port profiles found."
+                                  : output)
+                                  + "\nTCP reachability only; not VPN status.")
+                              .setPositiveButton("OK", null)
+                              .show();
+                      });
+                  }).start();
+              }
+
               void showHome() {
                             ScrollView scroll = new ScrollView(this);
                             root = new LinearLayout(this);
@@ -1190,7 +1265,7 @@ jobs:
 
                             String[] features = {
                                 "🔐 SSH TUNNEL", "🚀 V2RAY CONFIG",
-                                "🌐 HTTP INJECTOR", "🤖 SMART SERVER", "📡 PING TEST",
+                                "🌐 HTTP INJECTOR", "🤖 SMART SERVER", "SERVER HEALTH", "📡 PING TEST",
                                 "⚡ SPEED TEST", "📋 LOGS",
                                 "⭐ FAVORITES", "🎁 REWARDS"
                             };
@@ -1208,7 +1283,9 @@ jobs:
                                     lp.setMargins(4, 4, 4, 4);
                                     row.addView(tile, lp);
                                     tile.setOnClickListener(v -> {
-                                        if (name.contains("SMART SERVER")) {
+                                        if (name.contains("SERVER HEALTH")) {
+                                            showServerHealth();
+                                        } else if (name.contains("SMART SERVER")) {
                                             showAutoServer();
                                         } else if (name.contains("PING TEST")) {
                                             showPingTest();
