@@ -1433,6 +1433,46 @@ jobs:
                       .show();
               }
 
+
+              String formatDataBytes(long bytes) {
+                  if (bytes < 0) return "Unavailable";
+                  double mb = bytes / (1024.0 * 1024.0);
+                  return String.format(java.util.Locale.US, "%.2f MB", mb);
+              }
+
+              void showDataUsage() {
+                  long rx = android.net.TrafficStats.getUidRxBytes(
+                      android.os.Process.myUid());
+                  long tx = android.net.TrafficStats.getUidTxBytes(
+                      android.os.Process.myUid());
+
+                  String message = "DOWNLOAD RECEIVED\n"
+                      + formatDataBytes(rx)
+                      + "\n\nUPLOAD SENT\n"
+                      + formatDataBytes(tx)
+                      + "\n\nTOTAL DATA\n"
+                      + formatDataBytes(
+                          rx < 0 || tx < 0 ? -1 : rx + tx)
+                      + "\n\nApp network usage since device boot. "
+                      + "Not VPN-only traffic.";
+
+                  android.app.AlertDialog dialog =
+                      new android.app.AlertDialog.Builder(this)
+                          .setTitle("DATA USAGE MONITOR")
+                          .setMessage(message)
+                          .setNeutralButton("REFRESH", null)
+                          .setPositiveButton("CLOSE", null)
+                          .create();
+
+                  dialog.show();
+                  dialog.getButton(
+                      android.app.AlertDialog.BUTTON_NEUTRAL)
+                      .setOnClickListener(v -> {
+                          dialog.dismiss();
+                          showDataUsage();
+                      });
+              }
+
               void showHome() {
                             ScrollView scroll = new ScrollView(this);
                             root = new LinearLayout(this);
@@ -1512,7 +1552,7 @@ jobs:
                             String[] features = {
                                 "🔐 SSH TUNNEL", "🚀 V2RAY CONFIG",
                                 "🌐 HTTP INJECTOR", "🤖 SMART SERVER", "SERVER HEALTH", "📡 PING TEST",
-                                "⚡ SPEED TEST", "📋 LOGS",
+                                "⚡ SPEED TEST", "📋 LOGS", "DATA USAGE",
                                 "⭐ FAVORITES", "🎁 REWARDS"
                             };
 
@@ -1530,7 +1570,9 @@ jobs:
                                     row.addView(tile, lp);
                                     tile.setOnClickListener(v -> {
                                         addAppLog("Opened " + name);
-                                        if (name.contains("LOGS")) {
+                                        if (name.contains("DATA USAGE")) {
+                                            showDataUsage();
+                                        } else if (name.contains("LOGS")) {
                                             showAppLogs();
                                         } else if (name.contains("SERVER HEALTH")) {
                                             showServerHealth();
