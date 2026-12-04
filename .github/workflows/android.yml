@@ -976,6 +976,142 @@ jobs:
                   }).start();
               }
 
+
+              void showAutoServer() {
+                  org.json.JSONArray profiles = loadProfiles();
+                  java.util.ArrayList<org.json.JSONObject> targets =
+                      new java.util.ArrayList<>();
+
+                  for (int i = 0; i < profiles.length(); i++) {
+                      org.json.JSONObject item = profiles.optJSONObject(i);
+                      if (item == null) continue;
+
+                      String host = item.optString("host", "").trim();
+                      try {
+                          int port = Integer.parseInt(
+                              item.optString("port", "").trim());
+                          if (!host.isEmpty() && port > 0 && port <= 65535) {
+                              targets.add(item);
+                          }
+                      } catch (Exception ignored) {}
+                  }
+
+                  if (targets.isEmpty()) {
+                      new android.app.AlertDialog.Builder(this)
+                          .setTitle("SMART AUTO SERVER")
+                          .setMessage("No valid saved server profiles found. Add a profile with Host and Port first.")
+                          .setPositiveButton("OK", null)
+                          .show();
+                      return;
+                  }
+
+                  android.app.ProgressDialog progress =
+                      new android.app.ProgressDialog(this);
+                  progress.setMessage("Finding the fastest saved server...");
+                  progress.setCancelable(false);
+                  progress.show();
+
+                  new Thread(() -> {
+                      org.json.JSONObject best = null;
+                      long bestTime = Long.MAX_VALUE;
+                      StringBuilder report = new StringBuilder();
+
+                      for (int i = 0; i < targets.size(); i++) {
+                          org.json.JSONObject item = targets.get(i);
+                          String host = item.optString("host", "").trim();
+                          String name = item.optString("name", "Profile");
+                          int port;
+
+                          try {
+                              port = Integer.parseInt(
+                                  item.optString("port", "").trim());
+                          } catch (Exception e) {
+                              continue;
+                          }
+
+                          long start = System.nanoTime();
+                          try (java.net.Socket socket = new java.net.Socket()) {
+                              socket.connect(
+                                  new java.net.InetSocketAddress(host, port), 4000);
+                              long elapsed =
+                                  (System.nanoTime() - start) / 1000000L;
+
+                              report.append(name).append(": ")
+                                  .append(elapsed).append(" ms\n");
+
+                              if (elapsed < bestTime) {
+                                  bestTime = elapsed;
+                                  best = item;
+                              }
+                          } catch (Exception e) {
+                              report.append(name).append(": Unreachable\n");
+                          }
+                      }
+
+                      final org.json.JSONObject winner = best;
+                      final long latency = bestTime;
+                      final String details = report.toString();
+
+                      new android.os.Handler(
+                          android.os.Looper.getMainLooper()).post(() -> {
+                          if (progress.isShowing()) progress.dismiss();
+
+                          if (winner == null) {
+                              new android.app.AlertDialog.Builder(this)
+                                  .setTitle("NO SERVER AVAILABLE")
+                                  .setMessage(details)
+                                  .setPositiveButton("OK", null)
+                                  .show();
+                              return;
+                          }
+
+                          new android.app.AlertDialog.Builder(this)
+                              .setTitle("FASTEST SERVER FOUND")
+                              .setMessage("Selected profile: "
+                                  + winner.optString("name", "Profile")
+                                  + "\nHost: " + winner.optString("host", "")
+                                  + "\nPort: " + winner.optString("port", "")
+                                  + "\nTCP Response: " + latency + " ms\n\n"
+                                  + details
+                                  + "\nThis selects a profile only; it does not start a VPN connection.")
+                              .setPositiveButton("SELECT", (d, w) -> {
+                                  try {
+                                      org.json.JSONArray all = loadProfiles();
+                                      String selectedName =
+                                          winner.optString("name", "");
+                                      for (int i = 0; i < all.length(); i++) {
+                                          org.json.JSONObject candidate =
+                                              all.optJSONObject(i);
+                                          if (candidate != null
+                                              && candidate.optString("name", "")
+                                                  .equals(selectedName)
+                                              && candidate.optString("host", "")
+                                                  .equals(winner.optString("host", ""))
+                                              && candidate.optString("port", "")
+                                                  .equals(winner.optString("port", ""))) {
+                                              getSharedPreferences(
+                                                  "profiles", MODE_PRIVATE)
+                                                  .edit()
+                                                  .putInt("selected_profile", i)
+                                                  .apply();
+                                              break;
+                                          }
+                                      }
+                                      Toast.makeText(this,
+                                          "Fastest profile selected",
+                                          Toast.LENGTH_SHORT).show();
+                                  } catch (Exception e) {
+                                      Toast.makeText(this,
+                                          "Could not save selection",
+                                          Toast.LENGTH_SHORT).show();
+                                  }
+                              })
+                              .setNegativeButton("CLOSE", null)
+                              .show();
+                      });
+                  }).start();
+              }
+
               void showHome() {
                             ScrollView scroll = new ScrollView(this);
                             root = new LinearLayout(this);
@@ -1054,7 +1190,7 @@ jobs:
 
                             String[] features = {
                                 "🔐 SSH TUNNEL", "🚀 V2RAY CONFIG",
-                                "🌐 HTTP INJECTOR", "📡 PING TEST",
+                                "🌐 HTTP INJECTOR", "🤖 SMART SERVER", "📡 PING TEST",
                                 "⚡ SPEED TEST", "📋 LOGS",
                                 "⭐ FAVORITES", "🎁 REWARDS"
                             };
@@ -1072,7 +1208,9 @@ jobs:
                                     lp.setMargins(4, 4, 4, 4);
                                     row.addView(tile, lp);
                                     tile.setOnClickListener(v -> {
-                                        if (name.contains("PING TEST")) {
+                                        if (name.contains("SMART SERVER")) {
+                                            showAutoServer();
+                                        } else if (name.contains("PING TEST")) {
                                             showPingTest();
                                         } else if (name.contains("FAVORITES")) {
                                             showServerFavorites();
