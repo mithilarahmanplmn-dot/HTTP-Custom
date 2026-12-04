@@ -1187,6 +1187,189 @@ jobs:
                   }).start();
               }
 
+
+              void showSpeedTest() {
+                  final java.util.concurrent.atomic.AtomicBoolean cancelled =
+                      new java.util.concurrent.atomic.AtomicBoolean(false);
+                  final boolean[] running = {false};
+
+                  android.widget.LinearLayout panel =
+                      new android.widget.LinearLayout(this);
+                  panel.setOrientation(1);
+                  panel.setPadding(32, 24, 32, 20);
+
+                  TextView ping = new TextView(this);
+                  ping.setText("PING: -- ms");
+                  ping.setTextSize(19);
+                  ping.setTextColor(Color.CYAN);
+                  panel.addView(ping);
+
+                  TextView download = new TextView(this);
+                  download.setText("DOWNLOAD: -- Mbps");
+                  download.setTextSize(23);
+                  download.setTextColor(Color.WHITE);
+                  panel.addView(download);
+
+                  TextView status = new TextView(this);
+                  status.setText("READY TO TEST");
+                  status.setTextColor(Color.LTGRAY);
+                  panel.addView(status);
+
+                  android.widget.ProgressBar progress =
+                      new android.widget.ProgressBar(this, null,
+                          android.R.attr.progressBarStyleHorizontal);
+                  progress.setMax(100);
+                  progress.setProgress(0);
+                  panel.addView(progress);
+
+                  TextView warning = new TextView(this);
+                  warning.setText("Data usage: up to approximately 3 MB. "
+                      + "Upload test is not included.");
+                  warning.setTextSize(12);
+                  warning.setTextColor(Color.GRAY);
+                  panel.addView(warning);
+
+                  android.widget.Button action =
+                      new android.widget.Button(this);
+                  action.setText("START TEST");
+                  panel.addView(action);
+
+                  android.app.AlertDialog dialog =
+                      new android.app.AlertDialog.Builder(this)
+                          .setTitle("HTTP CUSTOM • SPEED TEST")
+                          .setView(panel)
+                          .setNegativeButton("CLOSE", null)
+                          .create();
+
+                  dialog.setOnDismissListener(d ->
+                      cancelled.set(true));
+
+                  action.setOnClickListener(v -> {
+                      if (running[0]) {
+                          cancelled.set(true);
+                          action.setText("STOPPING...");
+                          return;
+                      }
+
+                      running[0] = true;
+                      cancelled.set(false);
+                      ping.setText("PING: TESTING...");
+                      download.setText("DOWNLOAD: TESTING...");
+                      status.setText("CONNECTING...");
+                      progress.setProgress(0);
+                      action.setText("STOP TEST");
+
+                      new Thread(() -> {
+                          long pingMs = -1;
+                          long totalBytes = 0;
+                          long start = System.nanoTime();
+                          String error = "";
+
+                          try {
+                              long pingStart = System.nanoTime();
+                              try (java.net.Socket socket =
+                                  new java.net.Socket()) {
+                                  socket.connect(
+                                      new java.net.InetSocketAddress(
+                                          "proof.ovh.net", 443), 5000);
+                                  pingMs = (System.nanoTime() - pingStart)
+                                      / 1000000L;
+                              } catch (Exception ignored) {}
+
+                              final long maxBytes = 3L * 1024L * 1024L;
+                              byte[] buffer = new byte[8192];
+
+                              for (int i = 0; i < 3 && !cancelled.get(); i++) {
+                                  java.net.HttpURLConnection conn =
+                                      (java.net.HttpURLConnection)
+                                      new java.net.URL(
+                                          "https://proof.ovh.net/files/1Mio.dat")
+                                          .openConnection();
+
+                                  conn.setConnectTimeout(8000);
+                                  conn.setReadTimeout(10000);
+                                  conn.setUseCaches(false);
+                                  conn.setRequestProperty(
+                                      "Cache-Control", "no-cache");
+
+                                  try {
+                                      int code = conn.getResponseCode();
+                                      if (code != 200) {
+                                          throw new Exception(
+                                              "Download server HTTP " + code);
+                                      }
+
+                                      try (java.io.InputStream in =
+                                          conn.getInputStream()) {
+                                          while (!cancelled.get()
+                                              && totalBytes < maxBytes) {
+                                              int limit = (int)Math.min(
+                                                  buffer.length,
+                                                  maxBytes - totalBytes);
+                                              int count = in.read(
+                                                  buffer, 0, limit);
+                                              if (count < 0) break;
+                                              totalBytes += count;
+
+                                              final int pct = (int)(
+                                                  totalBytes * 100 / maxBytes);
+                                              runOnUiThread(() ->
+                                                  progress.setProgress(pct));
+                                          }
+                                      }
+                                  } finally {
+                                      conn.disconnect();
+                                  }
+                              }
+
+                              if (!cancelled.get() && totalBytes == 0) {
+                                  throw new Exception("No download data received");
+                              }
+                          } catch (Exception e) {
+                              error = e.getClass().getSimpleName()
+                                  + ": " + e.getMessage();
+                          }
+
+                          final long finalPing = pingMs;
+                          final long finalBytes = totalBytes;
+                          final String finalError = error;
+                          final boolean stopped = cancelled.get();
+                          long elapsed = Math.max(1,
+                              (System.nanoTime() - start) / 1000000L);
+                          final double mbps = finalBytes * 8.0
+                              / (elapsed * 1000.0);
+
+                          runOnUiThread(() -> {
+                              running[0] = false;
+                              ping.setText("PING: "
+                                  + (finalPing < 0 ? "Unavailable"
+                                      : finalPing + " ms"));
+
+                              if (finalBytes > 0) {
+                                  download.setText(String.format(
+                                      java.util.Locale.US,
+                                      "DOWNLOAD: %.2f Mbps", mbps));
+                              } else {
+                                  download.setText("DOWNLOAD: -- Mbps");
+                              }
+
+                              if (stopped) {
+                                  status.setText("TEST STOPPED");
+                              } else if (!finalError.isEmpty()) {
+                                  status.setText("TEST ERROR: " + finalError);
+                              } else {
+                                  status.setText("TEST COMPLETE");
+                                  progress.setProgress(100);
+                              }
+
+                              action.setText("RUN AGAIN");
+                          });
+                      }).start();
+                  });
+
+                  dialog.show();
+              }
+
               void showHome() {
                             ScrollView scroll = new ScrollView(this);
                             root = new LinearLayout(this);
@@ -1287,6 +1470,8 @@ jobs:
                                             showServerHealth();
                                         } else if (name.contains("SMART SERVER")) {
                                             showAutoServer();
+                                        } else if (name.contains("SPEED TEST")) {
+                                            showSpeedTest();
                                         } else if (name.contains("PING TEST")) {
                                             showPingTest();
                                         } else if (name.contains("FAVORITES")) {
