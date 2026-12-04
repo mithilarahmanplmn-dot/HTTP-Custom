@@ -1370,6 +1370,69 @@ jobs:
                   dialog.show();
               }
 
+
+              void addAppLog(String event) {
+                  try {
+                      android.content.SharedPreferences prefs =
+                          getSharedPreferences("http_custom_activity",
+                              MODE_PRIVATE);
+                      org.json.JSONArray old = new org.json.JSONArray(
+                          prefs.getString("entries", "[]"));
+
+                      org.json.JSONArray updated = new org.json.JSONArray();
+                      updated.put(new org.json.JSONObject()
+                          .put("time", new java.text.SimpleDateFormat(
+                              "yyyy-MM-dd HH:mm:ss",
+                              java.util.Locale.US).format(new java.util.Date()))
+                          .put("event", event));
+
+                      int start = Math.max(0, old.length() - 99);
+                      for (int i = start; i < old.length(); i++) {
+                          updated.put(old.getJSONObject(i));
+                      }
+
+                      prefs.edit().putString("entries",
+                          updated.toString()).apply();
+                  } catch (Exception ignored) {}
+              }
+
+              void showAppLogs() {
+                  android.content.SharedPreferences prefs =
+                      getSharedPreferences("http_custom_activity",
+                          MODE_PRIVATE);
+
+                  StringBuilder report = new StringBuilder();
+                  try {
+                      org.json.JSONArray entries = new org.json.JSONArray(
+                          prefs.getString("entries", "[]"));
+
+                      for (int i = entries.length() - 1; i >= 0; i--) {
+                          org.json.JSONObject item =
+                              entries.getJSONObject(i);
+                          report.append(item.optString("time"))
+                              .append("\n")
+                              .append("• ")
+                              .append(item.optString("event"))
+                              .append("\n\n");
+                      }
+                  } catch (Exception ignored) {}
+
+                  if (report.length() == 0) {
+                      report.append("No activity recorded yet.");
+                  }
+
+                  new android.app.AlertDialog.Builder(this)
+                      .setTitle("HTTP CUSTOM • ACTIVITY LOGS")
+                      .setMessage(report.toString())
+                      .setNeutralButton("CLEAR LOGS", (d, w) -> {
+                          prefs.edit().putString("entries", "[]").apply();
+                          Toast.makeText(this, "Logs cleared",
+                              Toast.LENGTH_SHORT).show();
+                      })
+                      .setPositiveButton("CLOSE", null)
+                      .show();
+              }
+
               void showHome() {
                             ScrollView scroll = new ScrollView(this);
                             root = new LinearLayout(this);
@@ -1466,7 +1529,10 @@ jobs:
                                     lp.setMargins(4, 4, 4, 4);
                                     row.addView(tile, lp);
                                     tile.setOnClickListener(v -> {
-                                        if (name.contains("SERVER HEALTH")) {
+                                        addAppLog("Opened " + name);
+                                        if (name.contains("LOGS")) {
+                                            showAppLogs();
+                                        } else if (name.contains("SERVER HEALTH")) {
                                             showServerHealth();
                                         } else if (name.contains("SMART SERVER")) {
                                             showAutoServer();
