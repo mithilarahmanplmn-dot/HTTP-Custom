@@ -628,7 +628,7 @@ jobs:
                             profiles.setOnClickListener(v -> showProfileManager());
                             space(root, 12);
 
-root.addView(text("⚡  CONNECTION TOOLS", 17, Color.CYAN));
+                            root.addView(text("⚡  CONNECTION TOOLS", 17, Color.CYAN));
                             space(root, 10);
 
                             String[] features = {
