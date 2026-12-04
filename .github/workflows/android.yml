@@ -2430,6 +2430,27 @@ jobs:
             javap -classpath /tmp/libxray-classes.jar -public "$cls" || true
           done <<< "$entries"
 
+      - name: Publish libXray API Summary
+        run: |
+          unzip -p app/libs/libXray.aar classes.jar > /tmp/libxray-classes.jar
+
+          {
+            echo "## libXray Java API"
+            echo '```'
+            entries="$(jar tf /tmp/libxray-classes.jar | grep -Ei '(^|/)(LibXray|DialerController|ProcessFinder|.*Controller|.*Finder)\.class$' || true)"
+            echo "$entries"
+
+            while IFS= read -r entry; do
+              [ -n "$entry" ] || continue
+              cls="${entry%.class}"
+              cls="${cls//\\//.}"
+              echo "===== $cls ====="
+              javap -classpath /tmp/libxray-classes.jar -public "$cls" || true
+            done <<< "$entries"
+
+            echo '```'
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+
       - name: Build APK
         uses: gradle/gradle-build-action@v3
         with:
