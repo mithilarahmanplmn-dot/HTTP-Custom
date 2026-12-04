@@ -2020,6 +2020,141 @@ jobs:
                   refresh.run();
               }
 
+              void showJsonConfigBuilder() {
+                  LinearLayout box = new LinearLayout(this);
+                  box.setOrientation(1);
+                  box.setPadding(20, 12, 20, 12);
+
+                  ScrollView scroll = new ScrollView(this);
+                  scroll.addView(box);
+
+                  box.addView(text("ADVANCED JSON CONFIG", 20, Color.CYAN));
+                  box.addView(text("Create and manage your own configuration", 12, Color.LTGRAY));
+                  space(box, 12);
+
+                  EditText username = profileInput("Username", 1);
+                  EditText password = profileInput("Password", 129);
+                  EditText nsServer = profileInput("NS Server", 1);
+                  EditText publicKey = profileInput("Public Key", 1);
+                  EditText dns = profileInput("DNS Server", 1);
+                  dns.setText("8.8.8.8:53");
+
+                  box.addView(username);
+                  box.addView(password);
+                  box.addView(nsServer);
+                  box.addView(publicKey);
+
+                  box.addView(text("SELECT PORT", 14, Color.CYAN));
+
+                  Spinner port = new Spinner(this);
+                  String[] ports = {"80", "443", "22"};
+                  port.setAdapter(new android.widget.ArrayAdapter<String>(
+                      this, android.R.layout.simple_spinner_dropdown_item, ports));
+                  port.setSelection(1);
+                  box.addView(port);
+                  box.addView(dns);
+
+                  space(box, 12);
+
+                  EditText output = profileInput("Generated JSON appears here", 1);
+                  output.setMinLines(8);
+                  output.setGravity(Gravity.TOP);
+                  output.setTextIsSelectable(true);
+                  box.addView(output);
+
+                  TextView create = button("⚙️  GENERATE JSON");
+                  box.addView(create);
+
+                  create.setOnClickListener(v -> {
+                      try {
+                          org.json.JSONObject config = new org.json.JSONObject();
+                          config.put("app", "HTTP Custom");
+                          config.put("format", "500.0");
+                          config.put("type", "SSH_CUSTOM");
+                          config.put("username", username.getText().toString().trim());
+                          config.put("password", password.getText().toString());
+                          config.put("nsServer", nsServer.getText().toString().trim());
+                          config.put("publicKey", publicKey.getText().toString().trim());
+                          config.put("port", port.getSelectedItem().toString());
+                          config.put("dns", dns.getText().toString().trim());
+
+                          output.setText(config.toString(4));
+                          Toast.makeText(this, "JSON created successfully",
+                              Toast.LENGTH_SHORT).show();
+                      } catch (Exception e) {
+                          Toast.makeText(this, "JSON generation failed",
+                              Toast.LENGTH_SHORT).show();
+                      }
+                  });
+
+                  TextView importButton = button("📥  IMPORT JSON");
+                  box.addView(importButton);
+
+                  importButton.setOnClickListener(v -> {
+                      EditText raw = profileInput("Paste JSON configuration", 1);
+
+                      new android.app.AlertDialog.Builder(this)
+                          .setTitle("IMPORT CONFIGURATION")
+                          .setView(raw)
+                          .setPositiveButton("LOAD", (d, w) -> {
+                              try {
+                                  org.json.JSONObject config =
+                                      new org.json.JSONObject(raw.getText().toString());
+
+                                  username.setText(config.optString("username"));
+                                  password.setText(config.optString("password"));
+                                  nsServer.setText(config.optString("nsServer"));
+                                  publicKey.setText(config.optString("publicKey"));
+                                  dns.setText(config.optString("dns", "8.8.8.8:53"));
+
+                                  String savedPort = config.optString("port", "443");
+                                  for (int i = 0; i < ports.length; i++) {
+                                      if (ports[i].equals(savedPort)) {
+                                          port.setSelection(i);
+                                          break;
+                                      }
+                                  }
+
+                                  output.setText(config.toString(4));
+                                  Toast.makeText(this, "JSON imported",
+                                      Toast.LENGTH_SHORT).show();
+                              } catch (Exception e) {
+                                  Toast.makeText(this, "Invalid JSON configuration",
+                                      Toast.LENGTH_LONG).show();
+                              }
+                          })
+                          .setNegativeButton("CANCEL", null)
+                          .show();
+                  });
+
+                  TextView exportButton = button("📤  EXPORT / SHARE JSON");
+                  box.addView(exportButton);
+
+                  exportButton.setOnClickListener(v -> {
+                      String raw = output.getText().toString().trim();
+
+                      if (raw.isEmpty()) {
+                          Toast.makeText(this, "Generate JSON first",
+                              Toast.LENGTH_SHORT).show();
+                          return;
+                      }
+
+                      android.content.Intent send =
+                          new android.content.Intent(android.content.Intent.ACTION_SEND);
+                      send.setType("application/json");
+                      send.putExtra(android.content.Intent.EXTRA_TEXT, raw);
+
+                      startActivity(android.content.Intent.createChooser(
+                          send, "Export HTTP Custom JSON"));
+                  });
+
+                  new android.app.AlertDialog.Builder(this)
+                      .setTitle("ADVANCED JSON CONFIG BUILDER")
+                      .setView(scroll)
+                      .setNegativeButton("CLOSE", null)
+                      .show();
+              }
+
               void showHome() {
                             ScrollView scroll = new ScrollView(this);
                             root = new LinearLayout(this);
@@ -2084,6 +2219,11 @@ jobs:
                             TextView profiles = button("🔐  SSH + V2RAY PROFILE MANAGER");
                             root.addView(profiles);
                             profiles.setOnClickListener(v -> showProfileManager());
+                            space(root, 10);
+                            TextView configBuilder = button("🧩  ADVANCED JSON CONFIG BUILDER");
+                            root.addView(configBuilder);
+                            configBuilder.setOnClickListener(v -> showJsonConfigBuilder());
+
                             space(root, 12);
 
                             root.addView(text("⚡  CONNECTION TOOLS", 17, Color.CYAN));
