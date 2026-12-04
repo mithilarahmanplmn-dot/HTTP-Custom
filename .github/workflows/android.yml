@@ -1931,6 +1931,90 @@ jobs:
               }
 
 
+              void showLiveSpeedMonitor() {
+                  android.widget.LinearLayout box = new android.widget.LinearLayout(this);
+                  box.setOrientation(1);
+                  box.setPadding(24, 20, 24, 16);
+                  box.setBackgroundColor(dark);
+
+                  TextView heading = text("LIVE NETWORK SPEED", 20, Color.CYAN);
+                  heading.setTypeface(null, Typeface.BOLD);
+                  box.addView(heading);
+
+                  TextView download = text("↓ DOWNLOAD: 0.00 Mbps", 18, Color.WHITE);
+                  TextView upload = text("↑ UPLOAD: 0.00 Mbps", 18, Color.WHITE);
+                  TextView total = text("TOTAL DATA: Loading...", 14, Color.LTGRAY);
+                  TextView graph = text("LIVE GRAPH\nWaiting for network data...", 13, Color.GREEN);
+
+                  space(box, 16);
+                  box.addView(download);
+                  space(box, 10);
+                  box.addView(upload);
+                  space(box, 14);
+                  box.addView(total);
+                  space(box, 14);
+                  box.addView(graph);
+
+                  android.app.AlertDialog dialog =
+                      new android.app.AlertDialog.Builder(this)
+                          .setTitle("📈 LIVE SPEED MONITOR")
+                          .setView(box)
+                          .setPositiveButton("CLOSE", null)
+                          .create();
+
+                  final int uid = android.os.Process.myUid();
+                  final long[] previous = {
+                      android.net.TrafficStats.getUidRxBytes(uid),
+                      android.net.TrafficStats.getUidTxBytes(uid)
+                  };
+                  final java.util.ArrayList<Integer> history = new java.util.ArrayList<>();
+                  final android.os.Handler handler =
+                      new android.os.Handler(android.os.Looper.getMainLooper());
+
+                  final Runnable[] updater = new Runnable[1];
+                  updater[0] = () -> {
+                      long rx = android.net.TrafficStats.getUidRxBytes(uid);
+                      long tx = android.net.TrafficStats.getUidTxBytes(uid);
+
+                      if (rx >= 0 && tx >= 0 && previous[0] >= 0 && previous[1] >= 0) {
+                          double downMbps = Math.max(0, rx - previous[0]) * 8.0 / 1000000.0;
+                          double upMbps = Math.max(0, tx - previous[1]) * 8.0 / 1000000.0;
+
+                          download.setText(String.format(
+                              java.util.Locale.US, "↓ DOWNLOAD: %.2f Mbps", downMbps));
+                          upload.setText(String.format(
+                              java.util.Locale.US, "↑ UPLOAD: %.2f Mbps", upMbps));
+
+                          history.add((int)Math.min(20, (downMbps + upMbps) * 2));
+                          if (history.size() > 12) history.remove(0);
+
+                          StringBuilder bars = new StringBuilder("LIVE GRAPH\n");
+                          for (int value : history) {
+                              bars.append("▏");
+                              for (int i = 0; i < Math.max(1, value); i++) {
+                                  bars.append("█");
+                              }
+                              bars.append("\n");
+                          }
+                          graph.setText(bars.toString());
+                          total.setText("TOTAL DATA: Download "
+                              + formatDataBytes(rx) + " | Upload " + formatDataBytes(tx));
+                      } else {
+                          download.setText("↓ DOWNLOAD: Unavailable");
+                          upload.setText("↑ UPLOAD: Unavailable");
+                          total.setText("TrafficStats unavailable");
+                      }
+
+                      previous[0] = rx;
+                      previous[1] = tx;
+                      handler.postDelayed(updater[0], 1000);
+                  };
+
+                  dialog.setOnDismissListener(d -> handler.removeCallbacks(updater[0]));
+                  dialog.show();
+                  handler.postDelayed(updater[0], 1000);
+              }
+
               void showSmartServerSearch() {
                   final android.app.AlertDialog dialog =
                       new android.app.AlertDialog.Builder(this).create();
@@ -2472,7 +2556,7 @@ jobs:
                             String[] features = {
                                 "🔐 SSH TUNNEL", "🚀 V2RAY CONFIG",
                                 "🌐 HTTP INJECTOR", "🤖 SMART SERVER", "📊 SERVER STATUS DASHBOARD", "📡 PING TEST", "📶 LATENCY MONITOR",
-                                "⚡ SPEED TEST", "📋 LOGS", "DATA USAGE",
+                                "⚡ SPEED TEST", "📋 LOGS", "DATA USAGE", "📈 LIVE SPEED MONITOR",
                                 "⭐ FAVORITES", "🎁 REWARDS", "📜 CONNECTION HISTORY"
                             };
 
@@ -2490,7 +2574,9 @@ jobs:
                                     row.addView(tile, lp);
                                     tile.setOnClickListener(v -> {
                                         addAppLog("Opened " + name);
-                                        if (name.contains("DATA USAGE")) {
+                                        if (name.contains("LIVE SPEED MONITOR")) {
+                                            showLiveSpeedMonitor();
+                                        } else if (name.contains("DATA USAGE")) {
                                             showDataUsage();
                                         } else if (name.contains("LOGS")) {
                                             showAppLogs();
