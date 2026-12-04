@@ -2419,7 +2419,7 @@ jobs:
           fi
 
           echo "===== libXray Java Classes ====="
-          entries="$(jar tf /tmp/libxray-classes.jar | grep -Ei '(^|/)(LibXray|DialerController|ProcessFinder|.*Controller|.*Finder)\\.class$' || true)"
+          entries="$(jar tf /tmp/libxray-classes.jar | grep -Ei '(^|/)(LibXray|DialerController|ProcessFinder|.*Controller|.*Finder)\.class$' || true)"
           echo "$entries"
 
           while IFS= read -r entry; do
