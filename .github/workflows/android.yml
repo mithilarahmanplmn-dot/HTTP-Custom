@@ -387,127 +387,124 @@ jobs:
 
                         void showHome() {
                             ScrollView scroll = new ScrollView(this);
-
                             root = new LinearLayout(this);
                             root.setOrientation(1);
-                            root.setPadding(18, 25, 18, 22);
+                            root.setPadding(18, 22, 18, 24);
 
                             GradientDrawable bg = new GradientDrawable(
                                 GradientDrawable.Orientation.TL_BR,
-                                new int[]{
-                                    Color.rgb(5, 5, 28),
-                                    Color.rgb(24, 12, 65),
-                                    Color.rgb(5, 20, 48)
-                                });
+                                new int[]{Color.rgb(4, 5, 28), Color.rgb(25, 10, 65),
+                                          Color.rgb(4, 18, 45)});
                             root.setBackground(bg);
                             scroll.addView(root);
 
                             TextView title = text("👑 HTTP CUSTOM", 27, Color.WHITE);
                             title.setTypeface(null, Typeface.BOLD);
                             root.addView(title);
-
-                            root.addView(text(
-                                "ULTRA MODERN  •  VERSION 500.0",
-                                11, Color.CYAN));
-
-                            space(root, 20);
-
-                            LinearLayout logoPanel = new LinearLayout(this);
-                            logoPanel.setOrientation(1);
-                            logoPanel.setGravity(Gravity.CENTER);
-                            logoPanel.setPadding(15, 25, 15, 25);
-                            logoPanel.setBackground(shape(panel, 30));
-
-                            logoPanel.addView(text("🛡", 65, Color.CYAN));
-                            logoPanel.addView(text(
-                                "🌍", 85, Color.WHITE));
-                            logoPanel.addView(text(
-                                "PREMIUM CONNECTION PORTAL",
-                                14, Color.CYAN));
-                            logoPanel.addView(text(
-                                "SECURE  •  PRIVATE  •  MODERN",
-                                11, Color.LTGRAY));
-
-                            root.addView(logoPanel,
-                                new LinearLayout.LayoutParams(-1, 245));
-
+                            root.addView(text("SaH V2ray  •  VERSION 500.0", 13, Color.CYAN));
                             space(root, 18);
 
+                            LinearLayout hero = new LinearLayout(this);
+                            hero.setOrientation(1);
+                            hero.setGravity(Gravity.CENTER);
+                            hero.setPadding(15, 22, 15, 22);
+                            hero.setBackground(shape(panel, 28));
+                            hero.addView(text("🛡️", 55, Color.CYAN));
+                            hero.addView(text("🌍", 75, Color.WHITE));
+                            hero.addView(text("PREMIUM CONNECTION", 17, Color.CYAN));
+                            hero.addView(text("SSH  •  V2RAY  •  HTTP", 12, Color.LTGRAY));
+                            root.addView(hero, new LinearLayout.LayoutParams(-1, 225));
+
+                            space(root, 18);
                             status = text("●  DISCONNECTED", 16, Color.LTGRAY);
                             root.addView(status);
-
-                            space(root, 12);
+                            space(root, 10);
 
                             TextView connect = button("⏻   CONNECT");
-                            connect.setTextSize(20);
-                            connect.setBackground(shape(
-                                Color.rgb(40, 35, 145), 28));
+                            connect.setTextSize(21);
+                            connect.setBackground(shape(Color.rgb(45, 35, 155), 26));
                             root.addView(connect);
-
                             connect.setOnClickListener(v -> {
                                 status.setText("VPN ENGINE NOT CONFIGURED");
                                 status.setTextColor(Color.YELLOW);
-                                Toast.makeText(this,
-                                    "VPN server and engine are not configured",
+                                Toast.makeText(this, "VPN engine is not configured yet",
                                     Toast.LENGTH_LONG).show();
                             });
 
-                            space(root, 22);
-
-                            root.addView(text(
-                                "SELECT YOUR SERVER", 16, Color.CYAN));
-
-                            serverText = button(
-                                "🌐   " + servers[selectedServer] + "   ▼");
+                            space(root, 20);
+                            root.addView(text("🌐  SELECT SERVER", 16, Color.CYAN));
+                            serverText = button("🌐   " + servers[selectedServer] + "   ▼");
                             root.addView(serverText);
-
                             serverText.setOnClickListener(v ->
                                 new android.app.AlertDialog.Builder(this)
                                     .setTitle("Choose Server")
                                     .setItems(servers, (dialog, which) -> {
                                         selectedServer = which;
-                                        serverText.setText(
-                                            "🌐   " + servers[which] + "   ▼");
+                                        serverText.setText("🌐   " + servers[which] + "   ▼");
                                     }).show());
 
-                            space(root, 15);
-
+                            space(root, 16);
                             LinearLayout stats = new LinearLayout(this);
-
                             TextView down = button("↓ DOWNLOAD\n0 KB/s");
                             TextView up = button("↑ UPLOAD\n0 KB/s");
-
-                            stats.addView(down,
-                                new LinearLayout.LayoutParams(0, -2, 1));
-                            stats.addView(up,
-                                new LinearLayout.LayoutParams(0, -2, 1));
+                            stats.addView(down, new LinearLayout.LayoutParams(0, -2, 1));
+                            stats.addView(up, new LinearLayout.LayoutParams(0, -2, 1));
                             root.addView(stats);
 
+                            space(root, 22);
+                            root.addView(text("⚡  CONNECTION TOOLS", 17, Color.CYAN));
+                            space(root, 10);
+
+                            String[] features = {
+                                "🔐 SSH TUNNEL", "🚀 V2RAY CONFIG",
+                                "🌐 HTTP INJECTOR", "📡 PING TEST",
+                                "⚡ SPEED TEST", "📋 LOGS",
+                                "⭐ FAVORITES", "🎁 REWARDS"
+                            };
+
+                            for (int i = 0; i < features.length; i += 2) {
+                                LinearLayout row = new LinearLayout(this);
+                                row.setOrientation(0);
+
+                                for (int j = i; j < i + 2 && j < features.length; j++) {
+                                    final String name = features[j];
+                                    TextView tile = button(name);
+                                    tile.setTextSize(13);
+                                    LinearLayout.LayoutParams lp =
+                                        new LinearLayout.LayoutParams(0, -2, 1);
+                                    lp.setMargins(4, 4, 4, 4);
+                                    row.addView(tile, lp);
+                                    tile.setOnClickListener(v ->
+                                        Toast.makeText(this, name + " - Coming soon",
+                                            Toast.LENGTH_SHORT).show());
+                                }
+                                root.addView(row);
+                            }
+
                             space(root, 18);
-
-                            TextView settings = button("⚙  SETTINGS");
+                            TextView settings = button("⚙️  SETTINGS");
                             root.addView(settings);
-
                             settings.setOnClickListener(v ->
                                 new android.app.AlertDialog.Builder(this)
                                     .setTitle("HTTP Custom 500.0")
-                                    .setItems(new String[]{
-                                        "Change Theme",
-                                        "About HTTP Custom 500.0",
-                                        "No Ads"
-                                    }, (dialog, which) -> {
-                                        if (which == 0) changeTheme();
-                                        else Toast.makeText(this,
-                                            "HTTP Custom 500.0",
-                                            Toast.LENGTH_SHORT).show();
-                                    }).show());
+                                    .setItems(new String[]{"About", "Share App", "No Ads"},
+                                        (dialog, which) -> {
+                                            if (which == 0) {
+                                                Toast.makeText(this,
+                                                    "HTTP Custom SaH V2ray Edition",
+                                                    Toast.LENGTH_LONG).show();
+                                            } else if (which == 1) {
+                                                Toast.makeText(this, "Share feature coming soon",
+                                                    Toast.LENGTH_SHORT).show();
+                                            } else {
+                                                Toast.makeText(this, "No Ads",
+                                                    Toast.LENGTH_SHORT).show();
+                                            }
+                                        }).show());
 
-                            space(root, 22);
-
-                            root.addView(text(
-                                "NO ADS  •  HTTP CUSTOM 500.0",
+                            space(root, 18);
+                            root.addView(text("NO ADS  •  SAH V2RAY  •  500.0",
                                 12, Color.CYAN));
-
                             setContentView(scroll);
                         }
 
@@ -525,7 +522,6 @@ jobs:
               protected void onResume() {
                   super.onResume();
                   handler.removeCallbacks(themeChanger);
-                  handler.postDelayed(themeChanger, 10000);
               }
 
               @Override
