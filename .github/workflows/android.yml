@@ -385,7 +385,177 @@ jobs:
                   box.addView(lab);
               }
 
-                        void showHome() {
+
+              String selectedProfileName = "";
+              String[] profileTypes = {"SSH", "VLESS", "VMess", "Trojan"};
+
+              org.json.JSONArray loadProfiles() {
+                  try {
+                      return new org.json.JSONArray(
+                          getSharedPreferences("profiles", MODE_PRIVATE)
+                          .getString("saved", "[]"));
+                  } catch (Exception e) {
+                      return new org.json.JSONArray();
+                  }
+              }
+
+              void saveProfiles(org.json.JSONArray data) {
+                  getSharedPreferences("profiles", MODE_PRIVATE)
+                      .edit().putString("saved", data.toString()).apply();
+              }
+
+              EditText profileInput(String hint, int inputType) {
+                  EditText e = new EditText(this);
+                  e.setHint(hint);
+                  e.setSingleLine(true);
+                  e.setTextColor(Color.WHITE);
+                  e.setHintTextColor(Color.LTGRAY);
+                  e.setInputType(inputType);
+                  return e;
+              }
+
+              void showProfileManager() {
+                  org.json.JSONArray data = loadProfiles();
+                  String[] names = new String[data.length()];
+
+                  for (int i = 0; i < data.length(); i++) {
+                      names[i] = data.optJSONObject(i).optString("name", "Profile");
+                  }
+
+                  android.app.AlertDialog.Builder b =
+                      new android.app.AlertDialog.Builder(this);
+                  b.setTitle("SSH + V2RAY PROFILES");
+
+                  if (names.length == 0) {
+                      b.setMessage("No profiles yet. Tap ADD PROFILE.");
+                  } else {
+                      b.setItems(names, (d, which) -> showProfileActions(which));
+                  }
+
+                  b.setPositiveButton("ADD PROFILE",
+                      (d, w) -> showProfileForm(-1));
+                  b.setNegativeButton("CLOSE", null);
+                  b.show();
+              }
+
+              void showProfileActions(int index) {
+                  new android.app.AlertDialog.Builder(this)
+                      .setTitle("PROFILE OPTIONS")
+                      .setItems(new String[]{"SELECT", "EDIT", "DELETE"},
+                          (d, which) -> {
+                              if (which == 0) {
+                                  org.json.JSONArray a = loadProfiles();
+                                  selectedProfileName =
+                                      a.optJSONObject(index).optString("name");
+                                  getSharedPreferences("profiles", MODE_PRIVATE)
+                                      .edit().putString("selected",
+                                          selectedProfileName).apply();
+                                  Toast.makeText(this,
+                                      "Selected: " + selectedProfileName,
+                                      Toast.LENGTH_SHORT).show();
+                              } else if (which == 1) {
+                                  showProfileForm(index);
+                              } else {
+                                  org.json.JSONArray old = loadProfiles();
+                                  org.json.JSONArray updated = new org.json.JSONArray();
+                                  for (int i = 0; i < old.length(); i++) {
+                                      if (i != index) updated.put(old.optJSONObject(i));
+                                  }
+                                  saveProfiles(updated);
+                                  Toast.makeText(this, "Profile deleted",
+                                      Toast.LENGTH_SHORT).show();
+                              }
+                          }).show();
+              }
+
+              void showProfileForm(int editIndex) {
+                  org.json.JSONArray data = loadProfiles();
+                  org.json.JSONObject old = editIndex >= 0
+                      ? data.optJSONObject(editIndex)
+                      : new org.json.JSONObject();
+
+                  LinearLayout form = new LinearLayout(this);
+                  form.setOrientation(1);
+                  form.setPadding(22, 8, 22, 8);
+
+                  Spinner type = new Spinner(this);
+                  type.setAdapter(new android.widget.ArrayAdapter<String>(
+                      this, android.R.layout.simple_spinner_dropdown_item,
+                      profileTypes));
+                  form.addView(type);
+
+                  EditText name = profileInput("Profile Name", 1);
+                  EditText host = profileInput("SSH Host / Server Address", 1);
+                  EditText port = profileInput("Port (SSH usually 22)", 2);
+                  EditText user = profileInput("SSH Username", 1);
+                  EditText pass = profileInput("SSH Password", 129);
+                  EditText config = profileInput(
+                      "V2Ray URI (vless://, vmess://, trojan://)", 1);
+
+                  form.addView(name);
+                  form.addView(host);
+                  form.addView(port);
+                  form.addView(user);
+                  form.addView(pass);
+                  form.addView(config);
+
+                  if (editIndex >= 0 && old != null) {
+                      name.setText(old.optString("name"));
+                      host.setText(old.optString("host"));
+                      port.setText(old.optString("port"));
+                      user.setText(old.optString("user"));
+                      pass.setText(old.optString("pass"));
+                      config.setText(old.optString("config"));
+                      int pos = 0;
+                      for (int i = 0; i < profileTypes.length; i++) {
+                          if (profileTypes[i].equals(old.optString("type"))) pos = i;
+                      }
+                      type.setSelection(pos);
+                  }
+
+                  android.app.AlertDialog dialog =
+                      new android.app.AlertDialog.Builder(this)
+                          .setTitle(editIndex < 0 ? "ADD PROFILE" : "EDIT PROFILE")
+                          .setView(form)
+                          .setPositiveButton("SAVE", null)
+                          .setNegativeButton("CANCEL", null)
+                          .create();
+
+                  dialog.setOnShowListener(v -> {
+                      dialog.getButton(-1).setOnClickListener(view -> {
+                          String n = name.getText().toString().trim();
+                          if (n.isEmpty()) {
+                              name.setError("Enter profile name");
+                              return;
+                          }
+
+                          try {
+                              org.json.JSONObject item = new org.json.JSONObject();
+                              item.put("name", n);
+                              item.put("type", type.getSelectedItem().toString());
+                              item.put("host", host.getText().toString().trim());
+                              item.put("port", port.getText().toString().trim());
+                              item.put("user", user.getText().toString());
+                              item.put("pass", pass.getText().toString());
+                              item.put("config", config.getText().toString().trim());
+
+                              if (editIndex >= 0) data.put(editIndex, item);
+                              else data.put(item);
+
+                              saveProfiles(data);
+                              dialog.dismiss();
+                              Toast.makeText(this, "Profile saved",
+                                  Toast.LENGTH_SHORT).show();
+                          } catch (Exception e) {
+                              Toast.makeText(this, "Could not save profile",
+                                  Toast.LENGTH_SHORT).show();
+                          }
+                      });
+                  });
+                  dialog.show();
+              }
+
+void showHome() {
                             ScrollView scroll = new ScrollView(this);
                             root = new LinearLayout(this);
                             root.setOrientation(1);
@@ -452,7 +622,13 @@ jobs:
                             root.addView(stats);
 
                             space(root, 22);
-                            root.addView(text("⚡  CONNECTION TOOLS", 17, Color.CYAN));
+
+                            TextView profiles = button("🔐  SSH + V2RAY PROFILE MANAGER");
+                            root.addView(profiles);
+                            profiles.setOnClickListener(v -> showProfileManager());
+                            space(root, 12);
+
+root.addView(text("⚡  CONNECTION TOOLS", 17, Color.CYAN));
                             space(root, 10);
 
                             String[] features = {
@@ -503,7 +679,7 @@ jobs:
                                         }).show());
 
                             space(root, 18);
-                            root.addView(text("NO ADS  •  SAH V2RAY  •  500.0",
+                            root.addView(text("NO ADS  •  SSH V2RAY  •  500.0",
                                 12, Color.CYAN));
                             setContentView(scroll);
                         }
