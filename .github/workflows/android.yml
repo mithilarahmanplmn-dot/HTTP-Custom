@@ -387,21 +387,132 @@ jobs:
 
 
               String selectedProfileName = "";
-              String[] profileTypes = {"SSH", "VLESS", "VMess", "Trojan"};
+
+              String[] profileTypes = {
+                  "SSH Direct", "SSH TLS", "VLESS", "VMess",
+                  "Trojan", "Shadowsocks", "WireGuard",
+                  "SlowDNS", "Hysteria2", "SOCKS5",
+                  "HTTP/HTTPS Proxy"
+              };
+
+              String profileAlias = "HTTPCustomProfileKey";
+
+              javax.crypto.SecretKey getProfileKey() throws Exception {
+                  java.security.KeyStore ks =
+                      java.security.KeyStore.getInstance("AndroidKeyStore");
+                  ks.load(null);
+
+                  if (ks.containsAlias(profileAlias)) {
+                      return (javax.crypto.SecretKey)
+                          ks.getKey(profileAlias, null);
+                  }
+
+                  javax.crypto.KeyGenerator kg =
+                      javax.crypto.KeyGenerator.getInstance(
+                          android.security.keystore.KeyProperties.KEY_ALGORITHM_AES,
+                          "AndroidKeyStore");
+
+                  kg.init(new android.security.keystore.KeyGenParameterSpec.Builder(
+                      profileAlias,
+                      android.security.keystore.KeyProperties.PURPOSE_ENCRYPT |
+                      android.security.keystore.KeyProperties.PURPOSE_DECRYPT)
+                      .setBlockModes(
+                          android.security.keystore.KeyProperties.BLOCK_MODE_GCM)
+                      .setEncryptionPaddings(
+                          android.security.keystore.KeyProperties.ENCRYPTION_PADDING_NONE)
+                      .setRandomizedEncryptionRequired(true)
+                      .build());
+
+                  return kg.generateKey();
+              }
+
+              String encryptProfiles(String value) throws Exception {
+                  javax.crypto.Cipher cipher =
+                      javax.crypto.Cipher.getInstance("AES/GCM/NoPadding");
+                  cipher.init(javax.crypto.Cipher.ENCRYPT_MODE, getProfileKey());
+
+                  byte[] encrypted = cipher.doFinal(
+                      value.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+
+                  String iv = android.util.Base64.encodeToString(
+                      cipher.getIV(), android.util.Base64.NO_WRAP);
+
+                  String data = android.util.Base64.encodeToString(
+                      encrypted, android.util.Base64.NO_WRAP);
+
+                  return iv + ":" + data;
+              }
+
+              String decryptProfiles(String value) throws Exception {
+                  String[] parts = value.split(":", 2);
+                  if (parts.length != 2) throw new Exception("Invalid data");
+
+                  byte[] iv = android.util.Base64.decode(
+                      parts[0], android.util.Base64.NO_WRAP);
+                  byte[] encrypted = android.util.Base64.decode(
+                      parts[1], android.util.Base64.NO_WRAP);
+
+                  javax.crypto.Cipher cipher =
+                      javax.crypto.Cipher.getInstance("AES/GCM/NoPadding");
+
+                  cipher.init(javax.crypto.Cipher.DECRYPT_MODE,
+                      getProfileKey(),
+                      new javax.crypto.spec.GCMParameterSpec(128, iv));
+
+                  return new String(cipher.doFinal(encrypted),
+                      java.nio.charset.StandardCharsets.UTF_8);
+              }
 
               org.json.JSONArray loadProfiles() {
                   try {
-                      return new org.json.JSONArray(
-                          getSharedPreferences("profiles", MODE_PRIVATE)
-                          .getString("saved", "[]"));
+                      android.content.SharedPreferences prefs =
+                          getSharedPreferences("profiles", MODE_PRIVATE);
+
+                      String saved = prefs.getString("encrypted", "");
+
+                      if (!saved.isEmpty()) {
+                          return new org.json.JSONArray(
+                              decryptProfiles(saved));
+                      }
+
+                      // Migrate older unencrypted profiles once.
+                      String legacy = prefs.getString("saved", "");
+
+                      if (!legacy.isEmpty()) {
+                          org.json.JSONArray oldData =
+                              new org.json.JSONArray(legacy);
+
+                          String encrypted = encryptProfiles(
+                              oldData.toString());
+
+                          prefs.edit()
+                              .putString("encrypted", encrypted)
+                              .remove("saved")
+                              .apply();
+
+                          return oldData;
+                      }
+
+                      return new org.json.JSONArray();
                   } catch (Exception e) {
+                      Toast.makeText(this,
+                          "Profile data could not be decrypted",
+                          Toast.LENGTH_LONG).show();
                       return new org.json.JSONArray();
                   }
               }
 
               void saveProfiles(org.json.JSONArray data) {
-                  getSharedPreferences("profiles", MODE_PRIVATE)
-                      .edit().putString("saved", data.toString()).apply();
+                  try {
+                      String encrypted = encryptProfiles(data.toString());
+
+                      getSharedPreferences("profiles", MODE_PRIVATE)
+                          .edit().putString("encrypted", encrypted).apply();
+
+                  } catch (Exception e) {
+                      Toast.makeText(this,
+                          "Secure save failed", Toast.LENGTH_LONG).show();
+                  }
               }
 
               EditText profileInput(String hint, int inputType) {
@@ -419,64 +530,102 @@ jobs:
                   String[] names = new String[data.length()];
 
                   for (int i = 0; i < data.length(); i++) {
-                      names[i] = data.optJSONObject(i).optString("name", "Profile");
+                      org.json.JSONObject item = data.optJSONObject(i);
+                      names[i] = item.optString("name", "Profile")
+                          + "  •  " + item.optString("type", "");
+                      if (item.optBoolean("favorite", false)) {
+                          names[i] = "★ " + names[i];
+                      }
                   }
 
                   android.app.AlertDialog.Builder b =
                       new android.app.AlertDialog.Builder(this);
-                  b.setTitle("SSH + V2RAY PROFILES");
+
+                  b.setTitle("HTTP CUSTOM PROFILES");
 
                   if (names.length == 0) {
-                      b.setMessage("No profiles yet. Tap ADD PROFILE.");
+                      b.setMessage("No profiles saved yet.");
                   } else {
-                      b.setItems(names, (d, which) -> showProfileActions(which));
+                      b.setItems(names, (d, which) ->
+                          showProfileActions(which));
                   }
 
                   b.setPositiveButton("ADD PROFILE",
                       (d, w) -> showProfileForm(-1));
-                  b.setNegativeButton("CLOSE", null);
+
+                  b.setNeutralButton("IMPORT JSON",
+                      (d, w) -> importProfiles());
+
+                  b.setNegativeButton("EXPORT ALL",
+                      (d, w) -> exportProfiles());
+
                   b.show();
               }
 
               void showProfileActions(int index) {
                   new android.app.AlertDialog.Builder(this)
                       .setTitle("PROFILE OPTIONS")
-                      .setItems(new String[]{"SELECT", "EDIT", "DELETE"},
-                          (d, which) -> {
-                              if (which == 0) {
-                                  org.json.JSONArray a = loadProfiles();
-                                  selectedProfileName =
-                                      a.optJSONObject(index).optString("name");
-                                  getSharedPreferences("profiles", MODE_PRIVATE)
-                                      .edit().putString("selected",
-                                          selectedProfileName).apply();
+                      .setItems(new String[]{
+                          "SELECT", "EDIT", "DELETE", "FAVORITE"
+                      }, (d, which) -> {
+
+                          org.json.JSONArray a = loadProfiles();
+                          org.json.JSONObject item = a.optJSONObject(index);
+
+                          if (item == null) return;
+
+                          if (which == 0) {
+                              selectedProfileName = item.optString("name");
+
+                              getSharedPreferences("profiles", MODE_PRIVATE)
+                                  .edit().putString("selected",
+                                      selectedProfileName).apply();
+
+                              Toast.makeText(this,
+                                  "Selected: " + selectedProfileName,
+                                  Toast.LENGTH_SHORT).show();
+
+                          } else if (which == 1) {
+                              showProfileForm(index);
+
+                          } else if (which == 2) {
+                              a.remove(index);
+                              saveProfiles(a);
+                              Toast.makeText(this,
+                                  "Profile deleted", Toast.LENGTH_SHORT).show();
+
+                          } else {
+                              try {
+                                  item.put("favorite",
+                                      !item.optBoolean("favorite", false));
+                                  saveProfiles(a);
                                   Toast.makeText(this,
-                                      "Selected: " + selectedProfileName,
+                                      "Favorite updated",
                                       Toast.LENGTH_SHORT).show();
-                              } else if (which == 1) {
-                                  showProfileForm(index);
-                              } else {
-                                  org.json.JSONArray old = loadProfiles();
-                                  org.json.JSONArray updated = new org.json.JSONArray();
-                                  for (int i = 0; i < old.length(); i++) {
-                                      if (i != index) updated.put(old.optJSONObject(i));
-                                  }
-                                  saveProfiles(updated);
-                                  Toast.makeText(this, "Profile deleted",
+                              } catch (Exception e) {
+                                  Toast.makeText(this,
+                                      "Favorite update failed",
                                       Toast.LENGTH_SHORT).show();
                               }
-                          }).show();
+                          }
+                      }).show();
               }
 
               void showProfileForm(int editIndex) {
                   org.json.JSONArray data = loadProfiles();
+
                   org.json.JSONObject old = editIndex >= 0
                       ? data.optJSONObject(editIndex)
                       : new org.json.JSONObject();
 
+                  if (old == null) old = new org.json.JSONObject();
+
                   LinearLayout form = new LinearLayout(this);
                   form.setOrientation(1);
                   form.setPadding(22, 8, 22, 8);
+
+                  ScrollView scroll = new ScrollView(this);
+                  scroll.addView(form);
 
                   Spinner type = new Spinner(this);
                   type.setAdapter(new android.widget.ArrayAdapter<String>(
@@ -485,12 +634,12 @@ jobs:
                   form.addView(type);
 
                   EditText name = profileInput("Profile Name", 1);
-                  EditText host = profileInput("SSH Host / Server Address", 1);
-                  EditText port = profileInput("Port (SSH usually 22)", 2);
-                  EditText user = profileInput("SSH Username", 1);
-                  EditText pass = profileInput("SSH Password", 129);
+                  EditText host = profileInput("Server Address / Host", 1);
+                  EditText port = profileInput("Server Port", 2);
+                  EditText user = profileInput("Username (if required)", 1);
+                  EditText pass = profileInput("Password / Secret", 129);
                   EditText config = profileInput(
-                      "V2Ray URI (vless://, vmess://, trojan://)", 1);
+                      "Config URI / Configuration (if required)", 1);
 
                   form.addView(name);
                   form.addView(host);
@@ -499,24 +648,34 @@ jobs:
                   form.addView(pass);
                   form.addView(config);
 
-                  if (editIndex >= 0 && old != null) {
+                  CheckBox favorite = new CheckBox(this);
+                  favorite.setText("Add to Favorites");
+                  favorite.setTextColor(Color.WHITE);
+                  form.addView(favorite);
+
+                  if (editIndex >= 0) {
                       name.setText(old.optString("name"));
                       host.setText(old.optString("host"));
                       port.setText(old.optString("port"));
                       user.setText(old.optString("user"));
                       pass.setText(old.optString("pass"));
                       config.setText(old.optString("config"));
-                      int pos = 0;
+                      favorite.setChecked(old.optBoolean("favorite", false));
+
                       for (int i = 0; i < profileTypes.length; i++) {
-                          if (profileTypes[i].equals(old.optString("type"))) pos = i;
+                          if (profileTypes[i].equals(
+                              old.optString("type"))) {
+                              type.setSelection(i);
+                              break;
+                          }
                       }
-                      type.setSelection(pos);
                   }
 
                   android.app.AlertDialog dialog =
                       new android.app.AlertDialog.Builder(this)
-                          .setTitle(editIndex < 0 ? "ADD PROFILE" : "EDIT PROFILE")
-                          .setView(form)
+                          .setTitle(editIndex < 0
+                              ? "ADD PROFILE" : "EDIT PROFILE")
+                          .setView(scroll)
                           .setPositiveButton("SAVE", null)
                           .setNegativeButton("CANCEL", null)
                           .create();
@@ -524,35 +683,118 @@ jobs:
                   dialog.setOnShowListener(v -> {
                       dialog.getButton(-1).setOnClickListener(view -> {
                           String n = name.getText().toString().trim();
+
                           if (n.isEmpty()) {
                               name.setError("Enter profile name");
                               return;
                           }
 
                           try {
-                              org.json.JSONObject item = new org.json.JSONObject();
-                              item.put("name", n);
-                              item.put("type", type.getSelectedItem().toString());
-                              item.put("host", host.getText().toString().trim());
-                              item.put("port", port.getText().toString().trim());
-                              item.put("user", user.getText().toString());
-                              item.put("pass", pass.getText().toString());
-                              item.put("config", config.getText().toString().trim());
+                              org.json.JSONObject item =
+                                  new org.json.JSONObject();
 
-                              if (editIndex >= 0) data.put(editIndex, item);
-                              else data.put(item);
+                              item.put("name", n);
+                              item.put("type",
+                                  type.getSelectedItem().toString());
+                              item.put("host",
+                                  host.getText().toString().trim());
+                              item.put("port",
+                                  port.getText().toString().trim());
+                              item.put("user",
+                                  user.getText().toString());
+                              item.put("pass",
+                                  pass.getText().toString());
+                              item.put("config",
+                                  config.getText().toString().trim());
+                              item.put("favorite", favorite.isChecked());
+
+                              if (editIndex >= 0) {
+                                  data.put(editIndex, item);
+                              } else {
+                                  data.put(item);
+                              }
 
                               saveProfiles(data);
                               dialog.dismiss();
-                              Toast.makeText(this, "Profile saved",
+
+                              Toast.makeText(this,
+                                  "Profile saved securely",
                                   Toast.LENGTH_SHORT).show();
+
                           } catch (Exception e) {
-                              Toast.makeText(this, "Could not save profile",
+                              Toast.makeText(this,
+                                  "Could not save profile",
                                   Toast.LENGTH_SHORT).show();
                           }
                       });
                   });
+
                   dialog.show();
+              }
+
+              void importProfiles() {
+                  EditText input = profileInput("Paste profile JSON", 1);
+
+                  new android.app.AlertDialog.Builder(this)
+                      .setTitle("IMPORT PROFILES")
+                      .setView(input)
+                      .setPositiveButton("IMPORT", (d, w) -> {
+                          try {
+                              String raw = input.getText().toString().trim();
+                              org.json.JSONArray incoming;
+
+                              if (raw.startsWith("[")) {
+                                  incoming = new org.json.JSONArray(raw);
+                              } else {
+                                  incoming = new org.json.JSONArray();
+                                  incoming.put(new org.json.JSONObject(raw));
+                              }
+
+                              org.json.JSONArray current = loadProfiles();
+
+                              for (int i = 0; i < incoming.length(); i++) {
+                                  org.json.JSONObject item =
+                                      incoming.optJSONObject(i);
+
+                                  if (item != null &&
+                                      !item.optString("name").isEmpty()) {
+                                      current.put(item);
+                                  }
+                              }
+
+                              saveProfiles(current);
+                              Toast.makeText(this,
+                                  "Import completed",
+                                  Toast.LENGTH_SHORT).show();
+
+                          } catch (Exception e) {
+                              Toast.makeText(this,
+                                  "Invalid JSON configuration",
+                                  Toast.LENGTH_LONG).show();
+                          }
+                      })
+                      .setNegativeButton("CANCEL", null)
+                      .show();
+              }
+
+              void exportProfiles() {
+                  try {
+                      String raw = loadProfiles().toString(2);
+
+                      android.content.Intent send =
+                          new android.content.Intent(
+                              android.content.Intent.ACTION_SEND);
+
+                      send.setType("application/json");
+                      send.putExtra(android.content.Intent.EXTRA_TEXT, raw);
+
+                      startActivity(android.content.Intent.createChooser(
+                          send, "Export HTTP Custom Profiles"));
+
+                  } catch (Exception e) {
+                      Toast.makeText(this,
+                          "Export failed", Toast.LENGTH_SHORT).show();
+                  }
               }
 
               void showHome() {
