@@ -797,6 +797,83 @@ jobs:
                   }
               }
 
+
+              boolean isFavoriteServer(String server) {
+                  java.util.Set<String> favorites =
+                      getSharedPreferences("server_favorites", MODE_PRIVATE)
+                      .getStringSet("items", new java.util.HashSet<String>());
+                  return favorites.contains(server);
+              }
+
+              void toggleFavoriteServer(String server) {
+                  android.content.SharedPreferences prefs =
+                      getSharedPreferences("server_favorites", MODE_PRIVATE);
+
+                  java.util.Set<String> favorites =
+                      new java.util.HashSet<>(prefs.getStringSet(
+                          "items", new java.util.HashSet<String>()));
+
+                  if (favorites.contains(server)) {
+                      favorites.remove(server);
+                  } else {
+                      favorites.add(server);
+                  }
+
+                  prefs.edit().putStringSet("items", favorites).apply();
+              }
+
+              void showServerFavorites() {
+                  android.content.SharedPreferences prefs =
+                      getSharedPreferences("server_favorites", MODE_PRIVATE);
+
+                  java.util.Set<String> favorites =
+                      prefs.getStringSet("items", new java.util.HashSet<String>());
+
+                  String[] items = favorites.toArray(new String[0]);
+
+                  android.app.AlertDialog.Builder dialog =
+                      new android.app.AlertDialog.Builder(this)
+                          .setTitle("FAVORITE SERVERS");
+
+                  if (items.length == 0) {
+                      dialog.setMessage("No favorite servers yet.");
+                  } else {
+                      dialog.setItems(items, (d, which) -> {
+                          for (int i = 0; i < servers.length; i++) {
+                              if (servers[i].equals(items[which])) {
+                                  selectedServer = i;
+                                  serverText.setText(
+                                      "🌐   " + servers[i] + "   ▼");
+                                  break;
+                              }
+                          }
+
+                          new android.app.AlertDialog.Builder(this)
+                              .setMessage("Remove this favorite server?")
+                              .setPositiveButton("REMOVE", (a, b) -> {
+                                  toggleFavoriteServer(items[which]);
+                                  Toast.makeText(this, "Favorite removed",
+                                      Toast.LENGTH_SHORT).show();
+                              })
+                              .setNegativeButton("KEEP", null)
+                              .show();
+                      });
+                  }
+
+                  dialog.setPositiveButton(
+                      isFavoriteServer(servers[selectedServer])
+                          ? "REMOVE CURRENT" : "ADD CURRENT",
+                      (d, w) -> {
+                          String current = servers[selectedServer];
+                          toggleFavoriteServer(current);
+                          Toast.makeText(this, "Favorite list updated",
+                              Toast.LENGTH_SHORT).show();
+                      });
+
+                  dialog.setNegativeButton("CLOSE", null);
+                  dialog.show();
+              }
+
               void showHome() {
                             ScrollView scroll = new ScrollView(this);
                             root = new LinearLayout(this);
@@ -892,9 +969,14 @@ jobs:
                                         new LinearLayout.LayoutParams(0, -2, 1);
                                     lp.setMargins(4, 4, 4, 4);
                                     row.addView(tile, lp);
-                                    tile.setOnClickListener(v ->
-                                        Toast.makeText(this, name + " - Coming soon",
-                                            Toast.LENGTH_SHORT).show());
+                                    tile.setOnClickListener(v -> {
+                                        if (name.contains("FAVORITES")) {
+                                            showServerFavorites();
+                                        } else {
+                                            Toast.makeText(this, name + " - Coming soon",
+                                                Toast.LENGTH_SHORT).show();
+                                        }
+                                    });
                                 }
                                 root.addView(row);
                             }
