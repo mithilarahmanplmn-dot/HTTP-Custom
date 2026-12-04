@@ -1115,83 +1115,165 @@ jobs:
               }
 
 
+
               void showServerHealth() {
-                  org.json.JSONArray profiles = loadProfiles();
-                  if (profiles.length() == 0) {
-                      Toast.makeText(this, "No saved profiles found",
-                          Toast.LENGTH_LONG).show();
-                      return;
-                  }
+                  LinearLayout box = new LinearLayout(this);
+                  box.setOrientation(1);
+                  box.setPadding(22, 20, 22, 16);
+                  box.setBackground(shape(dark, 20));
 
-                  android.app.ProgressDialog progress =
-                      new android.app.ProgressDialog(this);
-                  progress.setMessage("Checking server health...");
-                  progress.setCancelable(false);
-                  progress.show();
+                  TextView heading = text("📊 SERVER STATUS DASHBOARD", 19, Color.CYAN);
+                  heading.setTypeface(null, android.graphics.Typeface.BOLD);
+                  box.addView(heading);
+                  space(box, 12);
 
-                  new Thread(() -> {
-                      StringBuilder report = new StringBuilder();
-                      int online = 0;
-                      int offline = 0;
+                  TextView summary = text("ONLINE: --   OFFLINE: --   UNKNOWN: --", 14, Color.WHITE);
+                  box.addView(summary);
+                  space(box, 8);
 
-                      for (int i = 0; i < profiles.length(); i++) {
-                          org.json.JSONObject item = profiles.optJSONObject(i);
-                          if (item == null) continue;
+                  TextView lastChecked = text("LAST CHECKED: Not checked yet", 12, Color.LTGRAY);
+                  box.addView(lastChecked);
+                  space(box, 14);
 
-                          String name = item.optString("name", "Profile");
-                          String host = item.optString("host", "").trim();
-                          String portText = item.optString("port", "").trim();
+                  ScrollView scroll = new ScrollView(this);
+                  LinearLayout rowsBox = new LinearLayout(this);
+                  rowsBox.setOrientation(1);
+                  scroll.addView(rowsBox);
+                  box.addView(scroll, new LinearLayout.LayoutParams(-1, 380));
 
-                          try {
-                              int port = Integer.parseInt(portText);
-                              if (host.isEmpty() || port < 1 || port > 65535)
-                                  continue;
+                  space(box, 12);
+                  TextView refresh = button("↻  REFRESH SERVER STATUS");
+                  box.addView(refresh);
 
-                              long start = System.nanoTime();
-                              try (java.net.Socket socket =
-                                  new java.net.Socket()) {
-                                  socket.connect(
-                                      new java.net.InetSocketAddress(host, port),
-                                      3000);
-                                  long ms = (System.nanoTime() - start) / 1000000L;
-                                  online++;
-                                  report.append("ONLINE  •  ").append(name)
-                                      .append("\n").append(host).append(":")
-                                      .append(port).append(" • ").append(ms)
-                                      .append(" ms\n\n");
+                  android.app.AlertDialog dialog =
+                      new android.app.AlertDialog.Builder(this)
+                          .setTitle("SERVER DASHBOARD")
+                          .setNegativeButton("CLOSE", null)
+                          .create();
+
+                  Runnable checkServers = () -> {
+                      refresh.setText("CHECKING SERVERS...");
+                      summary.setText("Checking saved profiles...");
+                      rowsBox.removeAllViews();
+
+                      new Thread(() -> {
+                          org.json.JSONArray profiles = loadProfiles();
+                          java.util.ArrayList<String[]> results =
+                              new java.util.ArrayList<>();
+
+                          int online = 0;
+                          int offline = 0;
+                          int unknown = 0;
+                          StringBuilder report = new StringBuilder();
+
+                          for (int i = 0; i < profiles.length(); i++) {
+                              org.json.JSONObject item = profiles.optJSONObject(i);
+                              if (item == null) continue;
+
+                              String name = item.optString("name", "Profile");
+                              String host = item.optString("host", "").trim();
+                              String portText = item.optString("port", "").trim();
+
+                              try {
+                                  int port = Integer.parseInt(portText);
+
+                                  if (host.isEmpty() || port < 1 || port > 65535) {
+                                      unknown++;
+                                      results.add(new String[]{name, "UNKNOWN", "--", "Invalid Host/Port"});
+                                      continue;
+                                  }
+
+                                  long start = System.nanoTime();
+
+                                  try (java.net.Socket socket = new java.net.Socket()) {
+                                      socket.connect(
+                                          new java.net.InetSocketAddress(host, port), 3000);
+
+                                      long ms = (System.nanoTime() - start) / 1000000L;
+                                      online++;
+                                      results.add(new String[]{name, "ONLINE", ms + " ms", host + ":" + port});
+                                      report.append("ONLINE: ").append(name)
+                                          .append(" • ").append(ms).append(" ms\n");
+                                  } catch (Exception e) {
+                                      offline++;
+                                      results.add(new String[]{name, "OFFLINE", "--", host + ":" + port});
+                                      report.append("OFFLINE: ").append(name).append("\n");
+                                  }
                               } catch (Exception e) {
-                                  offline++;
-                                  report.append("OFFLINE  •  ").append(name)
-                                      .append("\n").append(host).append(":")
-                                      .append(port).append("\n\n");
+                                  unknown++;
+                                  results.add(new String[]{name, "UNKNOWN", "--", "Invalid port"});
                               }
-                          } catch (Exception ignored) {}
-                      }
+                          }
 
-                      final String output = report.toString();
-                      final int up = online;
-                      final int down = offline;
+                          final int up = online;
+                          final int down = offline;
+                          final int unsure = unknown;
+                          final java.util.ArrayList<String[]> finalResults = results;
+                          final String reportText = report.toString();
 
-                      new android.os.Handler(
-                          android.os.Looper.getMainLooper()).post(() -> {
-                          if (progress.isShowing()) progress.dismiss();
-                          addConnectionHistory("SERVER HEALTH",
-                              up > 0 ? (down > 0 ? "MIXED" : "ONLINE") : "OFFLINE",
-                              "ONLINE: " + up + " | OFFLINE: " + down + "\n" + output);
+                          new android.os.Handler(
+                              android.os.Looper.getMainLooper()).post(() -> {
+                                  rowsBox.removeAllViews();
 
-                          new android.app.AlertDialog.Builder(this)
-                              .setTitle("SERVER HEALTH • " + up + " ONLINE")
-                              .setMessage("ONLINE: " + up + "   OFFLINE: " + down
-                                  + "\n\n" + (output.isEmpty()
-                                  ? "No valid Host/Port profiles found."
-                                  : output)
-                                  + "\nTCP reachability only; not VPN status.")
-                              .setPositiveButton("OK", null)
-                              .show();
-                      });
-                  }).start();
+                                  summary.setText("ONLINE: " + up
+                                      + "   OFFLINE: " + down
+                                      + "   UNKNOWN: " + unsure);
+
+                                  lastChecked.setText("LAST CHECKED: "
+                                      + new java.text.SimpleDateFormat(
+                                          "dd MMM yyyy, hh:mm:ss a",
+                                          java.util.Locale.getDefault()
+                                      ).format(new java.util.Date()));
+
+                                  for (String[] result : finalResults) {
+                                      boolean isOnline = result[1].equals("ONLINE");
+                                      boolean isOffline = result[1].equals("OFFLINE");
+
+                                      int color = isOnline ? Color.GREEN
+                                          : (isOffline ? Color.RED : Color.LTGRAY);
+
+                                      TextView card = text(
+                                          (isOnline ? "● ONLINE" :
+                                          (isOffline ? "● OFFLINE" : "● UNKNOWN"))
+                                          + "\n" + result[0]
+                                          + "\nPING: " + result[2]
+                                          + "\n" + result[3],
+                                          14, color);
+
+                                      card.setGravity(Gravity.LEFT);
+                                      card.setPadding(16, 14, 12, 14);
+                                      card.setBackground(shape(panel, 14));
+
+                                      LinearLayout.LayoutParams lp =
+                                          new LinearLayout.LayoutParams(-1, -2);
+                                      lp.setMargins(0, 0, 0, 10);
+                                      rowsBox.addView(card, lp);
+                                  }
+
+                                  if (finalResults.isEmpty()) {
+                                      rowsBox.addView(text(
+                                          "No saved profiles found.\nAdd a profile first.",
+                                          15, Color.LTGRAY));
+                                  }
+
+                                  refresh.setText("↻  REFRESH SERVER STATUS");
+
+                                  addConnectionHistory("SERVER HEALTH",
+                                      up > 0 ? (down > 0 || unsure > 0
+                                          ? "MIXED" : "ONLINE")
+                                          : (down > 0 ? "OFFLINE" : "UNKNOWN"),
+                                      "ONLINE: " + up + " | OFFLINE: " + down
+                                          + " | UNKNOWN: " + unsure + "\n" + reportText);
+                              });
+                      }).start();
+                  };
+
+                  refresh.setOnClickListener(v -> checkServers.run());
+
+                  dialog.setView(box);
+                  dialog.show();
+                  checkServers.run();
               }
-
 
               void showSpeedTest() {
                   final java.util.concurrent.atomic.AtomicBoolean cancelled =
@@ -1759,7 +1841,7 @@ jobs:
 
                             String[] features = {
                                 "🔐 SSH TUNNEL", "🚀 V2RAY CONFIG",
-                                "🌐 HTTP INJECTOR", "🤖 SMART SERVER", "SERVER HEALTH", "📡 PING TEST",
+                                "🌐 HTTP INJECTOR", "🤖 SMART SERVER", "📊 SERVER STATUS DASHBOARD", "📡 PING TEST",
                                 "⚡ SPEED TEST", "📋 LOGS", "DATA USAGE",
                                 "⭐ FAVORITES", "🎁 REWARDS", "📜 CONNECTION HISTORY"
                             };
@@ -1782,7 +1864,7 @@ jobs:
                                             showDataUsage();
                                         } else if (name.contains("LOGS")) {
                                             showAppLogs();
-                                        } else if (name.contains("SERVER HEALTH")) {
+                                        } else if ((name.contains("SERVER HEALTH") || name.contains("SERVER STATUS DASHBOARD"))) {
                                             showServerHealth();
                                         } else if (name.contains("SMART SERVER")) {
                                             showAutoServer();
