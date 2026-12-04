@@ -15,6 +15,13 @@ jobs:
       - name: Checkout Repository
         uses: actions/checkout@v4
 
+      - name: Checkout libXray
+        uses: actions/checkout@v4
+        with:
+          repository: XTLS/libXray
+          ref: v26.11.9
+          path: libXray
+
       - name: Setup Java
         uses: actions/setup-java@v4
         with:
@@ -25,6 +32,29 @@ jobs:
         uses: android-actions/setup-android@v3
         with:
           packages: 'platforms;android-35 build-tools;35.0.0'
+
+      - name: Setup Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: '3.x'
+
+      - name: Setup Go
+        uses: actions/setup-go@v7
+        with:
+          go-version: stable
+
+      - name: Setup Android NDK
+        id: ndk
+        uses: nttld/setup-ndk@v1
+        with:
+          ndk-version: r30
+          add-to-path: true
+
+      - name: Build libXray Android AAR
+        working-directory: libXray
+        env:
+          ANDROID_NDK_HOME: ${{ steps.ndk.outputs.ndk-path }}
+        run: python3 build/main.py android
 
       - name: Create Android Project
         shell: bash
@@ -72,6 +102,10 @@ jobs:
                   versionName '500.0'
               }
           }
+
+          dependencies {
+              implementation files('libs/libXray.aar')
+          }
           EOF
 
           cat > app/src/main/AndroidManifest.xml <<'EOF'
@@ -88,6 +122,14 @@ jobs:
                           <category android:name="android.intent.category.LAUNCHER"/>
                       </intent-filter>
                   </activity>
+                  <service
+                      android:name=".HttpCustomVpnService"
+                      android:permission="android.permission.BIND_VPN_SERVICE"
+                      android:exported="true">
+                      <intent-filter>
+                          <action android:name="android.net.VpnService"/>
+                      </intent-filter>
+                  </service>
               </application>
           </manifest>
           EOF
@@ -2195,10 +2237,15 @@ jobs:
                             connect.setBackground(shape(Color.rgb(45, 35, 155), 26));
                             root.addView(connect);
                             connect.setOnClickListener(v -> {
-                                status.setText("VPN ENGINE NOT CONFIGURED");
-                                status.setTextColor(Color.YELLOW);
-                                Toast.makeText(this, "VPN engine is not configured yet",
-                                    Toast.LENGTH_LONG).show();
+                                android.content.Intent vpnIntent =
+                                    android.net.VpnService.prepare(this);
+                                if (vpnIntent != null) {
+                                    startActivityForResult(vpnIntent, 100);
+                                } else {
+                                    Toast.makeText(this,
+                                        "VPN permission granted. Engine not configured yet.",
+                                        Toast.LENGTH_LONG).show();
+                                }
                             });
 
                             space(root, 20);
@@ -2314,7 +2361,22 @@ jobs:
                   showSplash();
               }
 
+                            @Override
+              protected void onActivityResult(int requestCode, int resultCode,
+                                              android.content.Intent data) {
+                  super.onActivityResult(requestCode, resultCode, data);
+
+                  if (requestCode == 100) {
+                      Toast.makeText(this,
+                          resultCode == RESULT_OK
+                              ? "VPN permission granted. Engine not configured yet."
+                              : "VPN permission denied.",
+                          Toast.LENGTH_LONG).show();
+                  }
+              }
+
               @Override
+
               protected void onResume() {
                   super.onResume();
                   handler.removeCallbacks(themeChanger);
@@ -2328,13 +2390,55 @@ jobs:
           }
           EOF
 
+          cat > app/src/main/java/com/httpcustom/app/HttpCustomVpnService.java <<'EOF'
+          package com.httpcustom.app;
+
+          import android.net.VpnService;
+          import android.content.Intent;
+
+          public class HttpCustomVpnService extends VpnService {
+              @Override
+              public int onStartCommand(Intent intent, int flags, int startId) {
+                  return START_NOT_STICKY;
+              }
+          }
+          EOF
+
+      - name: Add libXray AAR to app
+        run: |
+          mkdir -p app/libs
+          cp libXray/libXray.aar app/libs/libXray.aar
+
+      - name: Inspect libXray Android API
+        run: |
+          unzip -p app/libs/libXray.aar classes.jar > /tmp/libxray-classes.jar
+
+          if [ ! -s /tmp/libxray-classes.jar ]; then
+            echo "ERROR: classes.jar পাওয়া যায়নি"
+            exit 1
+          fi
+
+          echo "===== libXray Java Classes ====="
+          entries="$(jar tf /tmp/libxray-classes.jar | grep -Ei '(^|/)(LibXray|DialerController|ProcessFinder|.*Controller|.*Finder)\\.class$' || true)"
+          echo "$entries"
+
+          while IFS= read -r entry; do
+            [ -n "$entry" ] || continue
+            cls="${entry%.class}"
+            cls="${cls//\\//.}"
+            echo "===== $cls ====="
+            javap -classpath /tmp/libxray-classes.jar -public "$cls" || true
+          done <<< "$entries"
+
       - name: Build APK
+        if: false
         uses: gradle/gradle-build-action@v3
         with:
           gradle-version: '8.7'
           arguments: assembleDebug
 
       - name: Upload APK
+        if: false
         uses: actions/upload-artifact@v4
         with:
           name: HTTP-Custom-500.0-APK
