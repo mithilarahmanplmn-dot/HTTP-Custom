@@ -1410,8 +1410,15 @@ jobs:
               void showConnectionHistory() {
                   android.content.SharedPreferences prefs =
                       getSharedPreferences("http_custom_connection_history", MODE_PRIVATE);
-                  org.json.JSONArray entries = new org.json.JSONArray(
-                      prefs.getString("entries", "[]"));
+                  org.json.JSONArray entries;
+                  try {
+                      entries = new org.json.JSONArray(
+                          prefs.getString("entries", "[]"));
+                  } catch (org.json.JSONException e) {
+                      Toast.makeText(this, "Could not load history",
+                          Toast.LENGTH_SHORT).show();
+                      return;
+                  }
                   StringBuilder report = new StringBuilder();
 
                   if (entries.length() == 0) {
