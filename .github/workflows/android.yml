@@ -966,6 +966,8 @@ jobs:
                       new android.os.Handler(
                           android.os.Looper.getMainLooper()).post(() -> {
                           if (progress.isShowing()) progress.dismiss();
+                          addConnectionHistory("PING TEST",
+                              result ? "SUCCESS" : "FAILED", output);
 
                           new android.app.AlertDialog.Builder(this)
                               .setTitle(result ? "SERVER REACHABLE" : "PING FAILED")
@@ -1173,6 +1175,9 @@ jobs:
                       new android.os.Handler(
                           android.os.Looper.getMainLooper()).post(() -> {
                           if (progress.isShowing()) progress.dismiss();
+                          addConnectionHistory("SERVER HEALTH",
+                              up > 0 ? (down > 0 ? "MIXED" : "ONLINE") : "OFFLINE",
+                              "ONLINE: " + up + " | OFFLINE: " + down + "\n + output);
 
                           new android.app.AlertDialog.Builder(this)
                               .setTitle("SERVER HEALTH • " + up + " ONLINE")
@@ -1362,6 +1367,14 @@ jobs:
                                   progress.setProgress(100);
                               }
 
+                              addConnectionHistory("SPEED TEST",
+                                  stopped ? "STOPPED" :
+                                  (!finalError.isEmpty() ? "ERROR" : "COMPLETE"),
+                                  "Ping: " + (finalPing < 0 ? "Unavailable" : finalPing + " ms")
+                                  + "\nDownload: " + String.format(
+                                      java.util.Locale.US, "%.2f Mbps", mbps)
+                                  + "\nData received: " + finalBytes + " bytes"
+                                  + (finalError.isEmpty() ? "" : "\nError: " + finalError));
                               action.setText("RUN AGAIN");
                           });
                       }).start();
@@ -1370,6 +1383,68 @@ jobs:
                   dialog.show();
               }
 
+
+              void addConnectionHistory(String type, String result, String details) {
+                  try {
+                      android.content.SharedPreferences prefs =
+                          getSharedPreferences("http_custom_connection_history", MODE_PRIVATE);
+                      org.json.JSONArray old = new org.json.JSONArray(
+                          prefs.getString("entries", "[]"));
+                      org.json.JSONArray updated = new org.json.JSONArray();
+
+                      updated.put(new org.json.JSONObject()
+                          .put("time", new java.text.SimpleDateFormat(
+                              "yyyy-MM-dd HH:mm:ss", java.util.Locale.US)
+                              .format(new java.util.Date()))
+                          .put("type", type)
+                          .put("result", result)
+                          .put("details", details));
+
+                      for (int i = 0; i < old.length() && i < 99; i++) {
+                          updated.put(old.getJSONObject(i));
+                      }
+                      prefs.edit().putString("entries", updated.toString()).apply();
+                  } catch (Exception ignored) {}
+              }
+
+              void showConnectionHistory() {
+                  android.content.SharedPreferences prefs =
+                      getSharedPreferences("http_custom_connection_history", MODE_PRIVATE);
+                  org.json.JSONArray entries = new org.json.JSONArray(
+                      prefs.getString("entries", "[]"));
+                  StringBuilder report = new StringBuilder();
+
+                  if (entries.length() == 0) {
+                      report.append("No test history yet.\nRun Ping Test, Speed Test or Server Health.");
+                  } else {
+                      for (int i = 0; i < entries.length(); i++) {
+                          org.json.JSONObject item = entries.optJSONObject(i);
+                          if (item == null) continue;
+                          report.append("• ").append(item.optString("type"))
+                              .append(" — ").append(item.optString("result"))
+                              .append("\n").append(item.optString("time"))
+                              .append("\n").append(item.optString("details"))
+                              .append("\n\n");
+                      }
+                  }
+
+                  new android.app.AlertDialog.Builder(this)
+                      .setTitle("CONNECTION HISTORY • " + entries.length())
+                      .setMessage(report.toString())
+                      .setNeutralButton("CLEAR HISTORY", (dialog, which) -> {
+                          new android.app.AlertDialog.Builder(this)
+                              .setTitle("Clear History?")
+                              .setMessage("Delete all saved test history?")
+                              .setNegativeButton("CANCEL", null)
+                              .setPositiveButton("CLEAR", (d, w) -> {
+                                  prefs.edit().remove("entries").apply();
+                                  Toast.makeText(this, "History cleared",
+                                      Toast.LENGTH_SHORT).show();
+                              }).show();
+                      })
+                      .setPositiveButton("CLOSE", null)
+                      .show();
+              }
 
               void addAppLog(String event) {
                   try {
@@ -1553,7 +1628,7 @@ jobs:
                                 "🔐 SSH TUNNEL", "🚀 V2RAY CONFIG",
                                 "🌐 HTTP INJECTOR", "🤖 SMART SERVER", "SERVER HEALTH", "📡 PING TEST",
                                 "⚡ SPEED TEST", "📋 LOGS", "DATA USAGE",
-                                "⭐ FAVORITES", "🎁 REWARDS"
+                                "⭐ FAVORITES", "🎁 REWARDS", "📜 CONNECTION HISTORY"
                             };
 
                             for (int i = 0; i < features.length; i += 2) {
@@ -1584,6 +1659,8 @@ jobs:
                                             showPingTest();
                                         } else if (name.contains("FAVORITES")) {
                                             showServerFavorites();
+                                        } else if (name.contains("CONNECTION HISTORY")) {
+                                            showConnectionHistory();
                                         } else {
                                             Toast.makeText(this, name + " - Coming soon",
                                                 Toast.LENGTH_SHORT).show();
