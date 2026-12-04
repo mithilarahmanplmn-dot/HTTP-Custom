@@ -528,39 +528,118 @@ jobs:
 
               void showProfileManager() {
                   org.json.JSONArray data = loadProfiles();
-                  String[] names = new String[data.length()];
 
-                  for (int i = 0; i < data.length(); i++) {
-                      org.json.JSONObject item = data.optJSONObject(i);
-                      names[i] = item.optString("name", "Profile")
-                          + "  •  " + item.optString("type", "");
-                      if (item.optBoolean("favorite", false)) {
-                          names[i] = "★ " + names[i];
+                  LinearLayout box = new LinearLayout(this);
+                  box.setOrientation(1);
+                  box.setPadding(20, 12, 20, 8);
+
+                  TextView heading = text(
+                      "FILTER PROFILES BY CATEGORY", 14, Color.CYAN);
+                  box.addView(heading);
+                  space(box, 8);
+
+                  Spinner filter = new Spinner(this);
+                  String[] categories = new String[profileTypes.length + 1];
+                  categories[0] = "All Profiles";
+                  System.arraycopy(profileTypes, 0, categories, 1,
+                      profileTypes.length);
+
+                  android.widget.ArrayAdapter<String> filterAdapter =
+                      new android.widget.ArrayAdapter<String>(
+                          this, android.R.layout.simple_spinner_dropdown_item,
+                          categories);
+                  filter.setAdapter(filterAdapter);
+                  box.addView(filter);
+                  space(box, 8);
+
+                  ListView list = new ListView(this);
+                  box.addView(list,
+                      new LinearLayout.LayoutParams(-1, 420));
+
+                  java.util.ArrayList<Integer> filteredIndices =
+                      new java.util.ArrayList<>();
+
+                  android.widget.ArrayAdapter<String> listAdapter =
+                      new android.widget.ArrayAdapter<String>(
+                          this, android.R.layout.simple_list_item_1,
+                          new java.util.ArrayList<String>());
+
+                  list.setAdapter(listAdapter);
+
+                  Runnable updateList = () -> {
+                      filteredIndices.clear();
+                      listAdapter.clear();
+
+                      String selected = filter.getSelectedItem() == null
+                          ? "All Profiles"
+                          : filter.getSelectedItem().toString();
+
+                      for (int i = 0; i < data.length(); i++) {
+                          org.json.JSONObject item =
+                              data.optJSONObject(i);
+                          if (item == null) continue;
+
+                          String type = item.optString("type", "Other");
+
+                          if (!selected.equals("All Profiles")
+                              && !selected.equals(type)) {
+                              continue;
+                          }
+
+                          String name = item.optString("name", "Profile");
+                          String label = item.optString("type", "Other");
+
+                          if (item.optBoolean("favorite", false)) {
+                              name = "★ " + name;
+                          }
+
+                          filteredIndices.add(i);
+                          listAdapter.add(name + "  •  " + label);
                       }
-                  }
 
-                  android.app.AlertDialog.Builder b =
-                      new android.app.AlertDialog.Builder(this);
+                      if (filteredIndices.isEmpty()) {
+                          listAdapter.add("No profiles in this category");
+                      }
 
-                  b.setTitle("HTTP CUSTOM PROFILES");
+                      listAdapter.notifyDataSetChanged();
+                  };
 
-                  if (names.length == 0) {
-                      b.setMessage("No profiles saved yet.");
-                  } else {
-                      b.setItems(names, (d, which) ->
-                          showProfileActions(which));
-                  }
+                  filter.setOnItemSelectedListener(
+                      new android.widget.AdapterView.OnItemSelectedListener() {
+                          @Override
+                          public void onItemSelected(
+                              android.widget.AdapterView<?> parent,
+                              View view, int position, long id) {
+                              updateList.run();
+                          }
 
-                  b.setPositiveButton("ADD PROFILE",
-                      (d, w) -> showProfileForm(-1));
+                          @Override
+                          public void onNothingSelected(
+                              android.widget.AdapterView<?> parent) {}
+                      });
 
-                  b.setNeutralButton("IMPORT JSON",
-                      (d, w) -> importProfiles());
+                  android.app.AlertDialog dialog =
+                      new android.app.AlertDialog.Builder(this)
+                          .setTitle("HTTP CUSTOM • PROFILE MANAGER")
+                          .setView(box)
+                          .setPositiveButton("ADD PROFILE",
+                              (d, w) -> showProfileForm(-1))
+                          .setNeutralButton("IMPORT JSON",
+                              (d, w) -> importProfiles())
+                          .setNegativeButton("EXPORT ALL",
+                              (d, w) -> exportProfiles())
+                          .create();
 
-                  b.setNegativeButton("EXPORT ALL",
-                      (d, w) -> exportProfiles());
+                  list.setOnItemClickListener((parent, view, position, id) -> {
+                      if (position >= filteredIndices.size()) return;
 
-                  b.show();
+                      int actualIndex = filteredIndices.get(position);
+                      dialog.dismiss();
+                      showProfileActions(actualIndex);
+                  });
+
+                  dialog.show();
+                  updateList.run();
               }
 
               void showProfileActions(int index) {
