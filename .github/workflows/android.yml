@@ -1275,6 +1275,177 @@ jobs:
                   checkServers.run();
               }
 
+              void showLatencyMonitor() {
+                  org.json.JSONArray profiles = loadProfiles();
+
+                  android.widget.LinearLayout box =
+                      new android.widget.LinearLayout(this);
+                  box.setOrientation(1);
+                  box.setPadding(24, 20, 24, 20);
+
+                  TextView summary = text(
+                      "Preparing latency test...", 15, Color.CYAN);
+                  box.addView(summary);
+                  space(box, 10);
+
+                  android.widget.ScrollView scroll =
+                      new android.widget.ScrollView(this);
+                  android.widget.LinearLayout results =
+                      new android.widget.LinearLayout(this);
+                  results.setOrientation(1);
+                  scroll.addView(results);
+
+                  box.addView(scroll,
+                      new android.widget.LinearLayout.LayoutParams(-1, 0, 1));
+
+                  TextView refresh = button("↻ REFRESH LATENCY");
+                  box.addView(refresh);
+
+                  android.app.AlertDialog dialog =
+                      new android.app.AlertDialog.Builder(this)
+                          .setTitle("📶 SERVER LATENCY MONITOR")
+                          .setView(box)
+                          .setNegativeButton("CLOSE", null)
+                          .create();
+
+                  Runnable runTests = () -> {
+                      refresh.setEnabled(false);
+                      summary.setText("Testing saved servers...");
+                      results.removeAllViews();
+
+                      new Thread(() -> {
+                          int fast = 0, medium = 0, slow = 0, offline = 0;
+                          java.util.ArrayList<String> outputRows =
+                              new java.util.ArrayList<>();
+                          StringBuilder report = new StringBuilder();
+
+                          for (int i = 0; i < profiles.length(); i++) {
+                              org.json.JSONObject profile =
+                                  profiles.optJSONObject(i);
+                              if (profile == null) continue;
+
+                              String host =
+                                  profile.optString("host", "").trim();
+                              String name =
+                                  profile.optString("name", "Profile");
+
+                              int port;
+                              try {
+                                  port = Integer.parseInt(
+                                      profile.optString("port", "").trim());
+                              } catch (Exception e) {
+                                  continue;
+                              }
+
+                              if (host.isEmpty() || port < 1 || port > 65535)
+                                  continue;
+
+                              long sum = 0;
+                              long best = Long.MAX_VALUE;
+                              int success = 0;
+
+                              for (int attempt = 0; attempt < 3; attempt++) {
+                                  long start = System.nanoTime();
+                                  try (java.net.Socket socket =
+                                      new java.net.Socket()) {
+                                      socket.connect(
+                                          new java.net.InetSocketAddress(
+                                              host, port), 2500);
+
+                                      long elapsed =
+                                          (System.nanoTime() - start)
+                                              / 1000000L;
+                                      sum += elapsed;
+                                      best = Math.min(best, elapsed);
+                                      success++;
+                                  } catch (Exception ignored) {}
+                              }
+
+                              String row;
+                              if (success == 0) {
+                                  offline++;
+                                  row = "🔴 " + name + "\n"
+                                      + host + ":" + port
+                                      + "\nSTATUS: OFFLINE / NO RESPONSE";
+                              } else {
+                                  long average = sum / success;
+                                  String category;
+
+                                  if (average <= 100) {
+                                      fast++;
+                                      category = "FAST";
+                                  } else if (average <= 300) {
+                                      medium++;
+                                      category = "MEDIUM";
+                                  } else {
+                                      slow++;
+                                      category = "SLOW";
+                                  }
+
+                                  row = "🟢 " + name + "\n"
+                                      + host + ":" + port
+                                      + "\nAVERAGE: " + average + " ms"
+                                      + "\nBEST: " + best + " ms"
+                                      + "\nRESULT: " + category
+                                      + " (" + success + "/3 attempts)";
+                              }
+
+                              outputRows.add(row);
+                              report.append(row).append("\n\n");
+                          }
+
+                          if (outputRows.isEmpty()) {
+                              outputRows.add(
+                                  "No valid saved Host/Port profiles found.");
+                              report.append(
+                                  "No valid saved Host/Port profiles found.");
+                          }
+
+                          final int fFast = fast;
+                          final int fMedium = medium;
+                          final int fSlow = slow;
+                          final int fOffline = offline;
+                          final String historyReport = report.toString();
+
+                          new android.os.Handler(
+                              android.os.Looper.getMainLooper()).post(() -> {
+                              refresh.setEnabled(true);
+
+                              summary.setText(
+                                  "FAST: " + fFast
+                                  + "   MEDIUM: " + fMedium
+                                  + "\nSLOW: " + fSlow
+                                  + "   OFFLINE: " + fOffline);
+
+                              results.removeAllViews();
+                              for (String item : outputRows) {
+                                  TextView card = text(
+                                      item, 14, Color.WHITE);
+                                  card.setGravity(
+                                      android.view.Gravity.CENTER_VERTICAL);
+                                  card.setPadding(16, 16, 16, 16);
+                                  card.setBackground(shape(panel, 12));
+                                  results.addView(card);
+                                  space(results, 8);
+                              }
+
+                              String status =
+                                  (fFast + fMedium + fSlow) == 0
+                                      ? "OFFLINE"
+                                      : (fOffline > 0 ? "MIXED" : "ONLINE");
+
+                              addConnectionHistory(
+                                  "LATENCY MONITOR", status, historyReport);
+                          });
+                      }).start();
+                  };
+
+                  refresh.setOnClickListener(v -> runTests.run());
+
+                  dialog.show();
+                  runTests.run();
+              }
+
               void showSpeedTest() {
                   final java.util.concurrent.atomic.AtomicBoolean cancelled =
                       new java.util.concurrent.atomic.AtomicBoolean(false);
@@ -1841,7 +2012,7 @@ jobs:
 
                             String[] features = {
                                 "🔐 SSH TUNNEL", "🚀 V2RAY CONFIG",
-                                "🌐 HTTP INJECTOR", "🤖 SMART SERVER", "📊 SERVER STATUS DASHBOARD", "📡 PING TEST",
+                                "🌐 HTTP INJECTOR", "🤖 SMART SERVER", "📊 SERVER STATUS DASHBOARD", "📡 PING TEST", "📶 LATENCY MONITOR",
                                 "⚡ SPEED TEST", "📋 LOGS", "DATA USAGE",
                                 "⭐ FAVORITES", "🎁 REWARDS", "📜 CONNECTION HISTORY"
                             };
@@ -1870,6 +2041,8 @@ jobs:
                                             showAutoServer();
                                         } else if (name.contains("SPEED TEST")) {
                                             showSpeedTest();
+                                        } else if (name.contains("LATENCY MONITOR")) {
+                                            showLatencyMonitor();
                                         } else if (name.contains("PING TEST")) {
                                             showPingTest();
                                         } else if (name.contains("FAVORITES")) {
