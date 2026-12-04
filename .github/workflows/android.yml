@@ -2431,14 +2431,12 @@ jobs:
           done <<< "$entries"
 
       - name: Build APK
-        if: false
         uses: gradle/gradle-build-action@v3
         with:
           gradle-version: '8.7'
           arguments: assembleDebug
 
       - name: Upload APK
-        if: false
         uses: actions/upload-artifact@v4
         with:
           name: HTTP-Custom-500.0-APK
