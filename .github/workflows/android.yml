@@ -474,10 +474,8 @@ jobs:
 
                             LinearLayout stats = new LinearLayout(this);
 
-                            TextView down = button("↓ DOWNLOAD
-0 KB/s");
-                            TextView up = button("↑ UPLOAD
-0 KB/s");
+                            TextView down = button("↓ DOWNLOAD\n0 KB/s");
+                            TextView up = button("↑ UPLOAD\n0 KB/s");
 
                             stats.addView(down,
                                 new LinearLayout.LayoutParams(0, -2, 1));
