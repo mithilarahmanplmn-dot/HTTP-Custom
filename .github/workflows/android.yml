@@ -385,7 +385,6 @@ jobs:
                   box.addView(lab);
               }
 
-
                         void showHome() {
                             ScrollView scroll = new ScrollView(this);
 
@@ -403,51 +402,46 @@ jobs:
                             root.setBackground(bg);
                             scroll.addView(root);
 
-                            TextView title = text("HTTP CUSTOM", 27, Color.WHITE);
+                            TextView title = text("👑 HTTP CUSTOM", 27, Color.WHITE);
                             title.setTypeface(null, Typeface.BOLD);
                             root.addView(title);
 
-                            root.addView(text("ULTRA MODERN  •  VERSION 500.0",
-                                11, green));
-
-                            space(root, 15);
-
-                            TextView statusText = text(
-                                "✦  PREMIUM VPN DASHBOARD  ✦", 13, Color.WHITE);
-                            root.addView(statusText);
+                            root.addView(text(
+                                "ULTRA MODERN  •  VERSION 500.0",
+                                11, Color.CYAN));
 
                             space(root, 20);
 
-                            LinearLayout earthPanel = new LinearLayout(this);
-                            earthPanel.setOrientation(1);
-                            earthPanel.setGravity(Gravity.CENTER);
-                            earthPanel.setPadding(15, 25, 15, 25);
-                            earthPanel.setBackground(shape(panel, 30));
+                            LinearLayout logoPanel = new LinearLayout(this);
+                            logoPanel.setOrientation(1);
+                            logoPanel.setGravity(Gravity.CENTER);
+                            logoPanel.setPadding(15, 25, 15, 25);
+                            logoPanel.setBackground(shape(panel, 30));
 
-                            TextView earth = text("🌍", 85, Color.WHITE);
-                            earthPanel.addView(earth);
-                            earthPanel.addView(text(
-                                "ULTRA CONNECTION PORTAL", 13, green));
-                            earthPanel.addView(text(
-                                "SECURE • PRIVATE • MODERN", 10, Color.LTGRAY));
-                            root.addView(earthPanel,
-                                new LinearLayout.LayoutParams(-1, 220));
+                            logoPanel.addView(text("🛡", 65, Color.CYAN));
+                            logoPanel.addView(text(
+                                "🌍", 85, Color.WHITE));
+                            logoPanel.addView(text(
+                                "PREMIUM CONNECTION PORTAL",
+                                14, Color.CYAN));
+                            logoPanel.addView(text(
+                                "SECURE  •  PRIVATE  •  MODERN",
+                                11, Color.LTGRAY));
 
-                            ring = earth;
-                            startRingAnimation();
+                            root.addView(logoPanel,
+                                new LinearLayout.LayoutParams(-1, 245));
 
-                            space(root, 15);
+                            space(root, 18);
 
-                            status = text("●  DISCONNECTED", 15, Color.LTGRAY);
+                            status = text("●  DISCONNECTED", 16, Color.LTGRAY);
                             root.addView(status);
 
                             space(root, 12);
 
                             TextView connect = button("⏻   CONNECT");
-                            connect.setTextSize(19);
-                            connect.setTextColor(Color.WHITE);
+                            connect.setTextSize(20);
                             connect.setBackground(shape(
-                                Color.rgb(35, 35, 110), 28));
+                                Color.rgb(40, 35, 145), 28));
                             root.addView(connect);
 
                             connect.setOnClickListener(v -> {
@@ -459,8 +453,9 @@ jobs:
                             });
 
                             space(root, 22);
-                            root.addView(text("SELECT YOUR SERVER",
-                                17, green));
+
+                            root.addView(text(
+                                "SELECT YOUR SERVER", 16, Color.CYAN));
 
                             serverText = button(
                                 "🌐   " + servers[selectedServer] + "   ▼");
@@ -475,11 +470,14 @@ jobs:
                                             "🌐   " + servers[which] + "   ▼");
                                     }).show());
 
-                            space(root, 12);
+                            space(root, 15);
 
                             LinearLayout stats = new LinearLayout(this);
-                            TextView down = button("↓ DOWNLOAD\n0 KB/s");
-                            TextView up = button("↑ UPLOAD\n0 KB/s");
+
+                            TextView down = button("↓ DOWNLOAD
+0 KB/s");
+                            TextView up = button("↑ UPLOAD
+0 KB/s");
 
                             stats.addView(down,
                                 new LinearLayout.LayoutParams(0, -2, 1));
@@ -487,83 +485,30 @@ jobs:
                                 new LinearLayout.LayoutParams(0, -2, 1));
                             root.addView(stats);
 
-                            space(root, 15);
-
-                            TextView theme = button("🎨  CHANGE HOME THEME");
-                            root.addView(theme);
-                            theme.setOnClickListener(v -> changeTheme());
-
-                            space(root, 8);
-
-                            TextView animationSwitch =
-                                button("🎬  ANIMATION: ON");
-                            root.addView(animationSwitch);
-
-                            animationSwitch.setOnClickListener(v -> {
-                                animationsEnabled = !animationsEnabled;
-
-                                animationSwitch.setText(
-                                    animationsEnabled
-                                    ? "🎬  ANIMATION: ON"
-                                    : "🎬  ANIMATION: OFF");
-
-                                if (ringAnimator != null) {
-                                    ringAnimator.cancel();
-                                    ringAnimator = null;
-                                }
-
-                                if (ring != null) {
-                                    ring.setRotation(0f);
-                                    ring.setAlpha(1f);
-                                }
-
-                                if (animationsEnabled) {
-                                    startRingAnimation();
-                                    animateLogo(animationSwitch);
-                                }
-
-                                Toast.makeText(this,
-                                    animationsEnabled
-                                    ? "Animations Enabled"
-                                    : "Animations Disabled",
-                                    Toast.LENGTH_SHORT).show();
-                            });
-
-                            space(root, 12);
-
-                            effectText = text(
-                                "ANIMATION EFFECT  1 / 1000", 15, green);
-                            root.addView(effectText);
-
-                            showAnimationLab(root);
-
-                            space(root, 12);
+                            space(root, 18);
 
                             TextView settings = button("⚙  SETTINGS");
                             root.addView(settings);
+
                             settings.setOnClickListener(v ->
                                 new android.app.AlertDialog.Builder(this)
                                     .setTitle("HTTP Custom 500.0")
                                     .setItems(new String[]{
-                                        "Theme Changer",
-                                        "Animation ON/OFF",
-                                        "Animation Lab",
-                                        "No Ads",
-                                        "About HTTP Custom 500.0"
+                                        "Change Theme",
+                                        "About HTTP Custom 500.0",
+                                        "No Ads"
                                     }, (dialog, which) -> {
                                         if (which == 0) changeTheme();
-                                        else if (which == 1)
-                                            animationSwitch.performClick();
                                         else Toast.makeText(this,
-                                            "Selected setting",
+                                            "HTTP Custom 500.0",
                                             Toast.LENGTH_SHORT).show();
                                     }).show());
 
-                            space(root, 20);
+                            space(root, 22);
 
                             root.addView(text(
                                 "NO ADS  •  HTTP CUSTOM 500.0",
-                                12, green));
+                                12, Color.CYAN));
 
                             setContentView(scroll);
                         }
@@ -602,5 +547,5 @@ jobs:
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: HTTP-Custom-100.0-APK
+          name: HTTP-Custom-500.0-APK
           path: app/build/outputs/apk/debug/app-debug.apk
