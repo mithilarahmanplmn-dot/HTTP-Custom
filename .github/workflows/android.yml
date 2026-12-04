@@ -875,6 +875,107 @@ jobs:
                   dialog.show();
               }
 
+
+              void showPingTest() {
+                  org.json.JSONArray profiles = loadProfiles();
+                  java.util.ArrayList<org.json.JSONObject> targets =
+                      new java.util.ArrayList<>();
+                  java.util.ArrayList<String> labels =
+                      new java.util.ArrayList<>();
+
+                  for (int i = 0; i < profiles.length(); i++) {
+                      org.json.JSONObject item = profiles.optJSONObject(i);
+                      if (item == null) continue;
+
+                      String host = item.optString("host", "").trim();
+                      String portText = item.optString("port", "").trim();
+
+                      try {
+                          int port = Integer.parseInt(portText);
+                          if (!host.isEmpty() && port > 0 && port <= 65535) {
+                              targets.add(item);
+                              labels.add(item.optString("name", "Profile")
+                                  + " • " + host + ":" + port);
+                          }
+                      } catch (Exception ignored) {}
+                  }
+
+                  if (targets.isEmpty()) {
+                      Toast.makeText(this,
+                          "No valid saved Host/Port profile found",
+                          Toast.LENGTH_LONG).show();
+                      return;
+                  }
+
+                  new android.app.AlertDialog.Builder(this)
+                      .setTitle("SELECT PROFILE TO TEST")
+                      .setItems(labels.toArray(new String[0]),
+                          (d, which) -> runProfilePing(targets.get(which)))
+                      .setNegativeButton("CANCEL", null)
+                      .show();
+              }
+
+              void runProfilePing(org.json.JSONObject profile) {
+                  final String host = profile.optString("host", "").trim();
+                  final String profileName = profile.optString("name", "Profile");
+                  final int port;
+
+                  try {
+                      port = Integer.parseInt(
+                          profile.optString("port", "").trim());
+                  } catch (Exception e) {
+                      Toast.makeText(this, "Invalid port",
+                          Toast.LENGTH_SHORT).show();
+                      return;
+                  }
+
+                  android.app.ProgressDialog progress =
+                      new android.app.ProgressDialog(this);
+                  progress.setMessage("Testing server connection...");
+                  progress.setCancelable(false);
+                  progress.show();
+
+                  new Thread(() -> {
+                      long start = System.nanoTime();
+                      boolean reachable = false;
+                      String message;
+
+                      try (java.net.Socket socket = new java.net.Socket()) {
+                          socket.connect(
+                              new java.net.InetSocketAddress(host, port), 5000);
+
+                          long elapsed =
+                              (System.nanoTime() - start) / 1000000L;
+
+                          reachable = true;
+                          message = "Profile: " + profileName
+                              + "\nHost: " + host
+                              + "\nPort: " + port
+                              + "\nTCP Response: " + elapsed + " ms";
+                      } catch (Exception e) {
+                          message = "Profile: " + profileName
+                              + "\nHost: " + host
+                              + "\nPort: " + port
+                              + "\nConnection failed: "
+                              + e.getClass().getSimpleName();
+                      }
+
+                      final boolean result = reachable;
+                      final String output = message;
+
+                      new android.os.Handler(
+                          android.os.Looper.getMainLooper()).post(() -> {
+                          if (progress.isShowing()) progress.dismiss();
+
+                          new android.app.AlertDialog.Builder(this)
+                              .setTitle(result ? "SERVER REACHABLE" : "PING FAILED")
+                              .setMessage(output)
+                              .setPositiveButton("OK", null)
+                              .show();
+                      });
+                  }).start();
+              }
+
               void showHome() {
                             ScrollView scroll = new ScrollView(this);
                             root = new LinearLayout(this);
@@ -971,7 +1072,9 @@ jobs:
                                     lp.setMargins(4, 4, 4, 4);
                                     row.addView(tile, lp);
                                     tile.setOnClickListener(v -> {
-                                        if (name.contains("FAVORITES")) {
+                                        if (name.contains("PING TEST")) {
+                                            showPingTest();
+                                        } else if (name.contains("FAVORITES")) {
                                             showServerFavorites();
                                         } else {
                                             Toast.makeText(this, name + " - Coming soon",
