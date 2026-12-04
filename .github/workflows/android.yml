@@ -1177,7 +1177,7 @@ jobs:
                           if (progress.isShowing()) progress.dismiss();
                           addConnectionHistory("SERVER HEALTH",
                               up > 0 ? (down > 0 ? "MIXED" : "ONLINE") : "OFFLINE",
-                              "ONLINE: " + up + " | OFFLINE: " + down + "\n + output);
+                              "ONLINE: " + up + " | OFFLINE: " + down + "\n" + output);
 
                           new android.app.AlertDialog.Builder(this)
                               .setTitle("SERVER HEALTH • " + up + " ONLINE")
