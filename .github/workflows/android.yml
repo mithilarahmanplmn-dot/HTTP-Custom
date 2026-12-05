@@ -5,6 +5,7 @@ on:
   push:
     branches:
       - main
+      - restart-f6f4c5c
 
 jobs:
   build:
