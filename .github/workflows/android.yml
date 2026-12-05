@@ -2603,8 +2603,7 @@ jobs:
               private ParcelFileDescriptor vpnInterface;
               private boolean coreStarted = false;
               private volatile boolean stopRequested = false;
-                  getSharedPreferences("vpn_state", MODE_PRIVATE).edit().putBoolean("running", false).apply();
-              private boolean dnsConfigured = false;
+                  private boolean dnsConfigured = false;
 
               private final DialerController dialerController =
                   new DialerController() {
@@ -2821,6 +2820,9 @@ jobs:
                           vpnInterface = null;
                       }
                   } catch (Exception ignored) {}
+
+                  getSharedPreferences("vpn_state", MODE_PRIVATE)
+                      .edit().putBoolean("running", false).apply();
               }
 
               private void updateConnectionNotification(String message) {
